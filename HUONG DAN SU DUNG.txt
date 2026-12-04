@@ -1,0 +1,186 @@
+﻿=====================================================
+        FASTBOY MONITOR - HƯỚNG DẪN SỬ DỤNG
+=====================================================
+
+Fastboy Monitor là cửa sổ làm ticket web Newzensite trên máy bạn:
+xem ticket CRM của bạn, sửa nhanh popup / giá dịch vụ / gallery /
+SĐT / giờ mở cửa... (không tốn token AI), ghi sổ ticket để dán
+sheet cuối ngày, và gửi Internal note cho AE.
+
+Có 2 bản, chọn 1:
+  - fastboy-monitor-FULL.zip : có sẵn mọi thứ, KHÔNG cần cài gì thêm.
+                                (nặng hơn, khoảng 40 MB) -> NÊN DÙNG
+  - fastboy-monitor-LITE.zip : nhẹ, nhưng máy phải có sẵn Node.js 22+
+                                và có mạng khi cài.
+
+
+-----------------------------------------------------
+ 1. CÀI ĐẶT (làm 1 lần)
+-----------------------------------------------------
+ 1) Giải nén file zip: chuột phải > Extract All... > Extract.
+ 2) Mở thư mục vừa giải nén, bấm đúp  Cai-dat.cmd
+    - Nếu Windows hiện màn hình xanh "Windows protected your PC":
+      bấm "More info" > "Run anyway".
+ 3) Chờ chữ "XONG" màu xanh hiện ra, bấm phím bất kỳ để đóng.
+ 4) Ngoài Desktop có icon  Fastboy Monitor  (chữ F + tia sét).
+
+ Cài xong có thể xóa file zip và thư mục giải nén.
+ (Bản LITE: nếu báo "Chưa có Node.js" thì mở PowerShell gõ
+   winget install OpenJS.NodeJS.LTS
+  rồi bấm đúp Cai-dat.cmd lại.)
+
+
+-----------------------------------------------------
+ 2. MỞ MONITOR (mỗi ngày)
+-----------------------------------------------------
+ Bấm đúp icon  Fastboy Monitor  ngoài Desktop (hoặc tìm trong Start).
+ Cửa sổ Monitor tự mở. Tool chạy ngầm, đóng cửa sổ không sao,
+ bấm icon lại là mở lại.
+
+
+-----------------------------------------------------
+ 3. KẾT NỐI LẦN ĐẦU
+-----------------------------------------------------
+ a) NEWZEN
+    Trên Monitor bấm "Đăng nhập Newzen", dán token Newzen vào trang
+    mở ra, bấm Lưu.
+
+ b) CRM (để thấy ticket và gửi note)
+    1. Mở Chrome, gõ vào thanh địa chỉ:  chrome://extensions
+    2. Bật "Developer mode" (góc trên bên phải).
+    3. Bấm "Load unpacked", chọn thư mục:
+          %LOCALAPPDATA%\newzensite-mcp\crm-bridge
+       (dán dòng trên vào ô địa chỉ của cửa sổ chọn thư mục rồi Enter)
+    4. Mở crm.fastboy.dev và đăng nhập như bình thường.
+       Extension tự đưa phiên CRM cho Monitor và tự gia hạn.
+       Muốn Monitor thấy ticket thì để Chrome mở CRM khi làm việc.
+
+ c) AI (KHÔNG bắt buộc)
+    Chỉ cần nếu muốn AI tự làm ticket khó. Tab "Cài đặt" trên Monitor
+    > dán API key. Không có AI thì các công cụ sửa nhanh vẫn chạy đủ.
+
+
+-----------------------------------------------------
+ 4. DÙNG HẰNG NGÀY
+-----------------------------------------------------
+ - Tab Ticket: ticket đang giao cho bạn, chia
+     Chưa làm / Cần bạn / Đang làm / Đã làm.
+   Bấm 1 ticket > "Xem" để thấy AE nhờ gì và nút công cụ phù hợp.
+
+ - Công cụ sửa nhanh (0 token): bấm nút công cụ > xem trước thay đổi
+   > bấm nút "... trên web thật" (vd "Đưa lên web thật").
+   Chưa bấm nút đó thì web chưa bị sửa gì. Tool tự build, tự kiểm tra trên web
+   (máy tính + điện thoại) rồi ghi sổ. Góc dưới trái có thanh tiến
+   trình cho biết đang làm tới đâu.
+
+ - Popup: tool tự nâng plugin, chỉnh múi giờ theo địa chỉ tiệm,
+   xóa slide hết hạn, giữ slide khác, poster mới lên đầu.
+   Ngày hết hạn lấy theo AE ghi; AE không ghi thì để trống (không
+   thời hạn), tool không dừng hỏi.
+   Slide hết hạn = slide có ngày tắt đã qua (trong CMS hiện chữ đỏ
+   "Expired"): tool tự xóa. Slide không đặt ngày: giữ nguyên.
+
+ - Bảng ticket tự cập nhật khoảng 20 giây một lần (và ngay khi bạn
+   quay lại cửa sổ). Ticket đã đóng / chuyển người khác trên CRM tự
+   biến khỏi bảng, sổ ticket vẫn giữ.
+   Ticket gỡ popup: bấm "Chọn slide để gỡ".
+   Không có ngày hết hạn: bấm "Làm luôn, không đặt hạn".
+
+ - Nút "Làm luôn (0 token)" trên ticket: tool tự đọc chữ AE rồi làm
+   luôn, không cần mở công cụ:
+     popup, giá dịch vụ AE gõ bằng chữ (thêm / đổi giá), link booking
+     mới (web mới còn nút Book "/#" thì tool tự điền), SĐT mới,
+     thêm / gỡ tuyết rơi.
+     Có bộ nhận diện ảnh (mục 5) thì làm thêm được:
+     ảnh tiệm / gallery, và ticket vừa poster vừa ảnh tiệm.
+   Chỗ không chắc (AE gửi ảnh menu, nhờ bỏ dịch vụ, web có 2 link cũ,
+   ticket còn việc khác...) thì dừng ở "Cần bạn" kèm lý do, web chưa
+   bị sửa gì.
+
+ - Ticket giá dịch vụ có nút "Thay cả menu mới": tool tự chọn project,
+   tự lấy chữ AE và cho xem trước, bạn chỉ còn so lại rồi bấm Thay.
+   (Hoặc tab Giá dịch vụ > "Thay cả menu mới".)
+   Bấm "Lấy chữ AE trong ticket" (hoặc gõ menu theo ảnh), mỗi dòng
+   "Tên  $Giá", dòng "# Nhóm", "## Full Set / Refill". Tool dựng nhóm
+   theo mẫu của template (component library), giữ ảnh + ghi chú của
+   nhóm cũ cùng tên. Bấm "Xem menu mới" để so lại với ticket trước khi
+   thay. Nhóm cũ không có trong menu mới sẽ bị bỏ.
+
+ - Công tắc "Tự làm ticket" (mặc định TẮT): bật thì tool tự xem ticket
+   mới vài phút một lần, việc chắc chắn thì làm luôn, chỗ không chắc
+   thì để ở cột "Cần bạn" kèm lý do.
+
+ - Sổ ticket (cuối trang):
+     "Copy dán sheet"     -> dán vào sheet team cuối ngày.
+     "Báo AE là đã xong"  -> gửi Internal note lên CRM (luôn hỏi lại
+                             trước khi gửi).
+
+ - Ticket tạo / add account: tool KHÔNG làm, bạn tự làm.
+
+
+-----------------------------------------------------
+ 5. NHẬN DIỆN ẢNH (KHÔNG bắt buộc, 0 token)
+-----------------------------------------------------
+ Tab "Cài đặt" > ô "Nhận diện ảnh" > bấm "Cài bộ nhận diện ảnh".
+ Cài 1 lần, tải khoảng 450 MB, vài phút (cần mạng). Chạy ngay trên
+ máy bạn, không gửi ảnh đi đâu, không tốn token. Trên đầu Monitor
+ hiện "Nhận diện ảnh ✓" là xong.
+
+ Có bộ này thì "Làm luôn" và "Tự làm ticket" tự xem ảnh AE gửi:
+   - AE ghi mục gallery nào thì up vào mục đó.
+   - AE không ghi: ảnh nail -> mục nail, ảnh tiệm -> mục salon
+     (gallery chỉ có 1 mục thì up vào mục đó). AE gửi lẫn lộn
+     cũng được, tool xem từng ảnh.
+   - Poster -> popup. Ticket vừa poster vừa ảnh tiệm: tool làm
+     popup trước rồi tới gallery, phần nào làm rồi không làm lại.
+   - File .zip: tool tự giải nén lấy ảnh (ảnh HEIC, link Google
+     Drive / Dropbox thì dừng ở "Cần bạn").
+   - Popup AE không ghi EXP: tool đọc ngày in trên poster làm ngày
+     hết hạn; không có ngày thì để không thời hạn. Ngày trên poster
+     đã qua hết thì dừng hỏi bạn.
+   - Ảnh không chắc là gì: dừng ở "Cần bạn", web chưa bị sửa gì.
+ Chưa cài thì tool chạy như cũ: ticket có ảnh dừng ở "Cần bạn".
+ Muốn tự làm ticket gallery: tab Ticket > "Tự làm ticket" > tích
+ ô Gallery (ticket vừa popup vừa ảnh tiệm cần tích cả Popup).
+
+
+-----------------------------------------------------
+ 6. LỖI THƯỜNG GẶP
+-----------------------------------------------------
+ - Bấm icon không thấy gì: chờ 5 giây rồi bấm lại. Vẫn không được thì
+   mở trình duyệt vào  http://127.0.0.1:4747
+ - Monitor không thấy ticket: mở crm.fastboy.dev trên Chrome và đăng
+   nhập lại; kiểm tra extension crm-bridge còn bật.
+ - Báo hết hạn token Newzen: bấm "Đăng nhập Newzen", dán token mới.
+ - Chỉ mở Monitor bằng địa chỉ 127.0.0.1, đừng dùng "localhost".
+
+
+-----------------------------------------------------
+ 7. BẢO MẬT - ĐỌC KỸ
+-----------------------------------------------------
+ - Token Newzen, phiên CRM, API key, sổ ticket chỉ nằm trên máy bạn
+   ở  %USERPROFILE%\.newzensite-mcp
+   KHÔNG gửi thư mục này cho ai, KHÔNG dán token vào chat/Zalo.
+ - Token, phiên CRM và key AI được mã hóa theo tài khoản Windows của
+   bạn: lỡ copy thư mục sang máy khác cũng không đọc được.
+ - Gói zip không chứa token hay key AI của ai. Key AI ai nấy tự dán
+   ở tab Cài đặt, không gửi key cho người khác.
+ - Popup vừa bị sửa trong 15 phút (người khác / AI khác đang làm) thì
+   tool dừng ở "Cần bạn" để khỏi up trùng. Xem web xong bấm
+   "Đã xem web, vẫn làm".
+ - Monitor chỉ mở trên máy bạn, người khác trong mạng không vào được.
+ - Không dùng chung tài khoản Windows với người khác.
+ - Tool không tự xóa nội dung đang có trên web nếu bạn chưa đồng ý.
+ - AI tự làm ticket chỉ sửa được đúng tiệm trong ticket, không đọc
+   file trên máy, không tự gửi note CRM.
+
+
+-----------------------------------------------------
+ 8. CẬP NHẬT / GỠ
+-----------------------------------------------------
+ - Cập nhật: giải nén bản mới, bấm đúp Cai-dat.cmd.
+   Token, sổ ticket và bộ nhận diện ảnh giữ nguyên.
+ - Gỡ: xóa icon Fastboy Monitor ngoài Desktop + trong Start Menu,
+   xóa thư mục  %LOCALAPPDATA%\newzensite-mcp
+   (và  %LOCALAPPDATA%\newzensite-mcp-vision  nếu có cài nhận diện ảnh)
+   Muốn xóa luôn token và sổ: xóa  %USERPROFILE%\.newzensite-mcp

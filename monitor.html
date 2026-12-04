@@ -1,0 +1,1931 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fastboy Monitor</title>
+<style>
+:root{
+  --bg:#f4f5f8;--panel:#fff;--panel2:#fafbfc;--ink:#1b2130;--muted:#4d5666;--faint:#687182;--line:#e3e6ec;--hover:#f1f3f7;
+  --accent:#2457d6;--accent-bg:#e9efff;--ok:#15803d;--ok-bg:#e6f6ec;--err:#c0392b;--err-bg:#fdecea;--run:#b7791f;--run-bg:#fdf3e1;--idle:#8b93a3;
+  --c-change:#c2410c;--c-change-bg:#fff1e8;--c-read:#4b5563;--c-read-bg:#eef0f3;--c-visual:#1d5fd0;--c-visual-bg:#e8f0ff;--c-auth:#6d3fc0;--c-auth-bg:#f1ebff;
+  --claude:#b4532a;--claude-bg:#fbeee7;--anti:#1a73e8;--anti-bg:#e7f0fe;--other:#4b5563;--other-bg:#eef0f3;
+  --mono:ui-monospace,SFMono-Regular,Consolas,monospace;--r:10px;
+}
+/* Dark palette: follows the system unless the toggle forces light/dark (html[data-theme]). */
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111419;--panel:#191d24;--panel2:#1d222a;--ink:#e7eaf0;--muted:#a4adbb;--faint:#7d8697;--line:#2a3039;--hover:#222831;
+  --accent:#7ea2ff;--accent-bg:#1d2a45;--ok:#4cc27a;--ok-bg:#16301f;--err:#ff7b6e;--err-bg:#3a1d1a;--run:#e9b44c;--run-bg:#3a2d14;--idle:#7d8697;
+  --c-change:#ff9b63;--c-change-bg:#3a2417;--c-read:#b4bccb;--c-read-bg:#262b34;--c-visual:#8db4ff;--c-visual-bg:#1c2a44;--c-auth:#c3a5ff;--c-auth-bg:#2a2140;
+  --claude:#f0a27c;--claude-bg:#3a261d;--anti:#8ab8ff;--anti-bg:#1b2a42;--other:#b4bccb;--other-bg:#262b34;
+  color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#111419;--panel:#191d24;--panel2:#1d222a;--ink:#e7eaf0;--muted:#a4adbb;--faint:#7d8697;--line:#2a3039;--hover:#222831;
+  --accent:#7ea2ff;--accent-bg:#1d2a45;--ok:#4cc27a;--ok-bg:#16301f;--err:#ff7b6e;--err-bg:#3a1d1a;--run:#e9b44c;--run-bg:#3a2d14;--idle:#7d8697;
+  --c-change:#ff9b63;--c-change-bg:#3a2417;--c-read:#b4bccb;--c-read-bg:#262b34;--c-visual:#8db4ff;--c-visual-bg:#1c2a44;--c-auth:#c3a5ff;--c-auth-bg:#2a2140;
+  --claude:#f0a27c;--claude-bg:#3a261d;--anti:#8ab8ff;--anti-bg:#1b2a42;--other:#b4bccb;--other-bg:#262b34;
+  color-scheme:dark;
+}
+:root[data-theme="light"]{color-scheme:light}
+.themebtn{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:14px;cursor:pointer;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.themebtn:hover{color:var(--ink);background:var(--hover)}
+body{transition:background-color .2s,color .2s}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,"Segoe UI",sans-serif}
+button,select,input{font:inherit;color:inherit}
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:16px;padding:10px 20px;flex-wrap:wrap}
+.brand{font-weight:700;font-size:17px;display:flex;align-items:center;gap:8px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--muted);font-weight:400}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.live.on .dot{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 25%,transparent)}
+.clock{margin-left:auto;display:flex;gap:14px;align-items:center}
+.clk{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2}
+.clk b{font-size:17px;font-variant-numeric:tabular-nums}
+.clk span{font-size:13px;color:var(--faint)}
+.clk.sub b{font-size:15px;color:var(--muted);font-weight:500}
+.tabs{display:flex;gap:4px;padding:0 16px}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:9px 12px 10px;font-weight:600;color:var(--muted);cursor:pointer;display:flex;gap:6px;align-items:center}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.count{font-size:13px;font-weight:700;min-width:18px;padding:1px 6px;border-radius:99px;background:var(--hover);color:var(--muted);text-align:center}
+.tab.on .count{background:var(--accent-bg);color:var(--accent)}
+.count.hot{background:var(--err);color:#fff}
+main{max-width:1280px;margin:0 auto;padding:16px 20px 40px}
+.view[hidden]{display:none}
+/* ---------- common ---------- */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 15px;font-size:15px;font-weight:600;cursor:pointer;display:inline-flex;gap:6px;align-items:center;text-decoration:none;color:var(--ink);white-space:nowrap}
+.btn:hover{background:var(--hover)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.primary:hover{filter:brightness(1.07);background:var(--accent)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.icon{padding:7px 10px}
+select,input[type=search],input[type=date]{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:15px}
+input[type=search]{min-width:180px;flex:1;max-width:300px}
+label.chk{font-size:15px;color:var(--muted);display:flex;gap:6px;align-items:center;cursor:pointer}
+.grow{flex:1}
+.empty{padding:36px 20px;text-align:center;color:var(--faint)}
+.chip{font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;display:inline-block}
+select.chipsel{border:0;font-family:inherit;cursor:pointer;appearance:none;-webkit-appearance:none;padding-right:20px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 10px) 55%,calc(100% - 6px) 55%;background-size:4px 4px;background-repeat:no-repeat}
+select.chipsel:hover{filter:brightness(.95);outline:1px solid currentColor}
+select.chipsel option{color:#111;background:#fff}
+.chip.ok{color:var(--ok);background:var(--ok-bg)}.chip.run{color:var(--run);background:var(--run-bg)}.chip.info{color:var(--accent);background:var(--accent-bg)}.chip.err{color:var(--err);background:var(--err-bg)}.chip.idle{color:var(--muted);background:var(--hover)}
+.badge{font-size:13px;font-weight:600;padding:2px 7px;border-radius:99px;white-space:nowrap}
+.claude{color:var(--claude);background:var(--claude-bg)}.anti{color:var(--anti);background:var(--anti-bg)}.other{color:var(--other);background:var(--other-bg)}
+.mono{font-family:var(--mono)}
+.toast{position:fixed;right:18px;bottom:18px;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:8px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:420px}
+.toast.on{opacity:1}
+/* ---------- questions ---------- */
+#askWrap{margin-bottom:16px}
+.ask{background:var(--panel);border:2px solid var(--accent);border-radius:12px;padding:16px 18px;margin-bottom:10px;box-shadow:0 6px 24px color-mix(in srgb,var(--accent) 16%,transparent);animation:pop .25s ease-out}
+@keyframes pop{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
+.ask .meta{font-size:13.5px;color:var(--faint);display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.ask .meta b{color:var(--accent)}
+.ask .q{font-size:16px;font-weight:600;white-space:pre-wrap;margin:0 0 10px}
+.ask pre{margin:0 0 12px}
+.ask .opts{display:flex;gap:8px;flex-wrap:wrap}
+.ask .opt{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:16px;font-weight:600;cursor:pointer}
+.ask .opt.alt{background:var(--panel);color:var(--ink);border:1px solid var(--line);font-weight:500}
+.ask .free{display:flex;gap:8px;margin-top:10px}
+.ask textarea{flex:1;min-height:40px;resize:vertical;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit}
+.ask .msg{font-size:14px;margin-top:6px;color:var(--err)}
+/* ---------- tickets ---------- */
+.daynav{display:flex;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:2px}
+.daynav button{background:none;border:0;padding:5px 9px;border-radius:6px;cursor:pointer;color:var(--muted);font-size:17px}
+.daynav button:hover{background:var(--hover);color:var(--ink)}
+.daynav button:disabled{opacity:.35;cursor:default;background:none}
+.daylbl{padding:0 8px;font-weight:600;min-width:200px;text-align:center;cursor:pointer;position:relative}
+.daylbl small{display:block;font-weight:400;font-size:13px;color:var(--faint)}
+.daylbl input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.kpis{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;min-width:120px}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums;line-height:1.2}
+.kpi span{font-size:13.5px;color:var(--muted)}
+.kpi.ok b{color:var(--ok)}.kpi.run b{color:var(--run)}
+table.tk{width:100%;border-collapse:collapse}
+.tk th{text-align:left;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--faint);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--panel2);white-space:nowrap}
+.tk td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+.tk tr.main{cursor:pointer}.tk tr.main:hover td{background:var(--hover)}
+.tk tr.main:first-child td{border-top:0}
+.tk .t{font:14px var(--mono);color:var(--muted);white-space:nowrap}
+.tk .sid{font-weight:700;white-space:nowrap}
+.tk a{color:var(--accent);text-decoration:none;font-weight:600}
+.tk a:hover{text-decoration:underline}
+.tk .store{font-size:13.5px;color:var(--faint)}
+.tk .note{font-weight:600}
+.tk .last{font-size:14px;color:var(--muted);margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tk .ae{font-size:14px;color:var(--muted);white-space:nowrap}
+.tk .car{color:var(--faint);transition:transform .15s;display:inline-block}
+.tk tr.open .car{transform:rotate(90deg)}
+.tk tr.more td{background:var(--panel2);border-top:0;padding:4px 12px 14px}
+.steps{margin:0;padding-left:18px;font-size:15px;color:var(--ink)}
+.steps li{margin:4px 0}
+.kv{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--muted);margin-top:8px}
+.kv b{color:var(--ink);font-weight:600}
+.hint{font-size:13.5px;color:var(--faint);margin:10px 2px 0}
+/* ---------- popup nhanh ---------- */
+.pa-card{padding:12px 14px;margin-bottom:12px}
+.pa-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pa-row input{min-width:260px}
+.pa-head{margin-bottom:8px}.pa-head a{color:var(--accent);font-weight:600;text-decoration:none}
+.pa-note{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px;white-space:pre-wrap;max-height:220px;overflow:auto}
+.pa-note>div+div{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.pa-warn{margin:8px 0;padding-left:18px;color:var(--run);font-size:15px}
+.pa-err{color:var(--err);padding:8px 10px}
+.pa-ok{border-color:var(--ok)}
+.pa-q{background:var(--accent-bg);border-radius:8px;padding:8px 10px;margin:8px 0;font-size:15px}
+.pa-q ul{margin:4px 0 0;padding-left:18px}
+.pa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:14px}
+.pa-poster{padding:10px;display:flex;flex-direction:column;gap:6px;font-size:15px}
+.pa-poster img{width:100%;max-height:320px;object-fit:contain;background:var(--panel2);border-radius:6px}
+.pa-poster label{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pa-poster input[type=text]{flex:1;min-width:120px}
+.pa-tbl{width:100%;border-collapse:collapse;font-size:15px}
+.pa-tbl th{text-align:left;font-size:13px;color:var(--faint);padding:6px 8px;border-bottom:1px solid var(--line)}
+.pa-tbl td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:top}
+.pa-tbl a{color:var(--accent);text-decoration:none}
+.pa-shots{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.pa-shots figure{margin:0;max-width:420px}.pa-shots img{width:100%;border:1px solid var(--line);border-radius:6px}
+.pa-shots figcaption{font-size:13.5px;color:var(--faint)}
+/* ---------- sổ: sửa / gửi note / gọn ---------- */
+.notetxt{cursor:pointer;border-radius:4px}.notetxt:hover{background:var(--hover)}
+.notetxt .pen{font-size:13px;opacity:0;transition:opacity .15s}.tki2:hover .notetxt .pen{opacity:.7}
+.pill.send{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.pill.danger{color:var(--err);border-color:color-mix(in srgb,var(--err) 40%,var(--line))}
+.replyedit{width:100%;min-height:64px;resize:vertical;font:inherit;font-size:15px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;box-sizing:border-box}
+.addrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.addrow input[type=text]{flex:1;min-width:180px}
+.notesum{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 12px}
+.notesum .chip b{margin-left:4px}
+body.compact .tki2{padding:10px 14px;gap:12px}
+body.compact .tki2 .sum,body.compact .tki2 .meta{display:none}
+body.compact .tklist{gap:6px}
+/* health bar */
+.health{display:flex;gap:6px;align-items:center;font-size:13.5px}
+.health .chip{cursor:default}
+.health button{font-size:13px;padding:2px 8px}
+/* ---------- tự làm ---------- */
+.au-row{display:grid;grid-template-columns:24px 70px minmax(0,1fr) 90px 80px;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);font-size:15px}
+.au-row:first-child{border-top:0}
+.au-row.off{opacity:.5}
+@media (max-width:760px){.au-row{grid-template-columns:24px minmax(0,1fr)}.au-row>b,.au-row>.chip,.au-row>.store:last-child{grid-column:2}}
+.au-job{padding:10px 12px;margin-bottom:10px}
+.au-job .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.au-job pre{max-height:220px;margin-top:8px}
+.au-job .res{white-space:pre-wrap;font-size:15px;margin-top:8px;background:var(--panel2);border-radius:6px;padding:8px 10px}
+/* ---------- activity ---------- */
+.act-grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px}
+@media (max-width:980px){.act-grid{grid-template-columns:1fr}}
+h2{font-size:13.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);margin:0 0 8px;font-weight:600;display:flex;gap:8px;align-items:center}
+.row{display:grid;grid-template-columns:70px 100px 66px minmax(0,1fr) 62px 20px;gap:10px;align-items:center;padding:8px 12px;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0}.row:hover{background:var(--hover)}
+@media (max-width:760px){.row{grid-template-columns:58px minmax(0,1fr) 54px 18px}.row .cl,.row .pj{display:none}}
+.time{font:13.5px var(--mono);color:var(--faint)}
+.pj{font:13.5px var(--mono);color:var(--muted)}
+.what{min-width:0;display:flex;gap:8px;align-items:baseline}
+.tool{font:600 13.5px var(--mono);padding:1px 6px;border-radius:4px;white-space:nowrap}
+.k-change{color:var(--c-change);background:var(--c-change-bg)}.k-read{color:var(--c-read);background:var(--c-read-bg)}.k-visual{color:var(--c-visual);background:var(--c-visual-bg)}.k-auth{color:var(--c-auth);background:var(--c-auth-bg)}
+.sum{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}
+.dur{font:13.5px var(--mono);color:var(--faint);text-align:right}
+.st{text-align:center;font-weight:700}.st.ok{color:var(--ok)}.st.err{color:var(--err)}.st.idle{color:var(--idle)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid var(--run);border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+.dayhead{padding:7px 12px;font-size:13.5px;font-weight:600;color:var(--muted);background:var(--panel2);border-top:1px solid var(--line)}
+.dayhead:first-child{border-top:0}
+.detail{padding:4px 12px 14px;border-top:1px dashed var(--line);background:var(--panel2)}
+.detail h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);margin:12px 0 4px}
+pre{margin:0;font:13.5px/1.5 var(--mono);white-space:pre-wrap;word-break:break-word;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px;max-height:340px;overflow:auto}
+.notes{margin:0;padding-left:18px;color:var(--muted);font-size:15px}
+.shots{display:flex;gap:10px;flex-wrap:wrap}
+.shots a{display:block;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.shots img{display:block;height:170px;width:auto;max-width:100%}
+.shots span{display:block;font-size:13px;color:var(--faint);padding:2px 6px}
+.note-row{padding:4px 12px 6px 92px;font-size:14px;color:var(--muted)}
+.more-btn{display:block;width:100%;border:0;border-top:1px solid var(--line);background:var(--panel2);padding:9px;color:var(--accent);cursor:pointer;font-weight:600}
+.side .card{margin-bottom:16px}
+.sess{padding:8px 12px;border-top:1px solid var(--line);font-size:15px}.sess:first-child{border-top:0}
+.sess .meta{color:var(--faint);font:13px var(--mono);word-break:break-all;margin-top:2px}
+.on-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--faint)}.on-dot.on{background:var(--ok)}
+.legend{font-size:13.5px;color:var(--muted);padding:10px 12px;line-height:2}
+/* ---------- alerts ---------- */
+#alerts{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.alert{display:flex;gap:10px;align-items:flex-start;border-radius:var(--r);padding:10px 14px;border:1px solid;font-size:15px}
+.alert b{display:block;font-size:15.5px}
+.alert .x{margin-left:auto;background:none;border:0;cursor:pointer;color:inherit;opacity:.6;font-size:17px}
+.alert ul{margin:4px 0 0;padding-left:18px;font-size:14px}
+.alert.warn{background:var(--run-bg);border-color:color-mix(in srgb,var(--run) 40%,transparent);color:var(--ink)}
+.alert.bad{background:var(--err-bg);border-color:color-mix(in srgb,var(--err) 40%,transparent);color:var(--ink)}
+.alert.info{background:var(--accent-bg);border-color:color-mix(in srgb,var(--accent) 35%,transparent);color:var(--ink)}
+/* ---------- CRM open list ---------- */
+.crm{margin-bottom:14px}
+.crm summary{cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;padding:10px 14px;font-weight:600}
+.crm summary::-webkit-details-marker{display:none}
+.crm summary .sub{font-weight:400;color:var(--muted);font-size:14px}
+.crm .ci{display:grid;grid-template-columns:20px 70px minmax(0,1fr) 150px 110px;gap:10px;align-items:center;padding:8px 14px;border-top:1px solid var(--line);font-size:15px}
+.crm .ci.done{opacity:.55}
+.crm .ci a{color:var(--accent);text-decoration:none;font-weight:600}
+.crm .pri{width:10px;height:10px;border-radius:50%;background:var(--faint)}
+.crm .pri.urgent{background:var(--err)}.crm .pri.high{background:var(--run)}
+.crm .due{font-size:13.5px;color:var(--muted);white-space:nowrap}.crm .due.late{color:var(--err);font-weight:600}
+@media (max-width:760px){.crm .ci{grid-template-columns:16px minmax(0,1fr) 90px}.crm .ci .sid,.crm .ci .due{display:none}}
+/* ---------- filter chips + CRM checks ---------- */
+.fchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.fchip{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:4px 11px;font-size:14px;cursor:pointer;color:var(--muted)}
+.fchip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.fchip span{opacity:.75;margin-left:4px}
+.crmchk{display:flex;flex-direction:column;gap:4px;font-size:13.5px;color:var(--muted);white-space:nowrap}
+.crmchk label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.rbtn{margin-top:6px;font-size:13.5px;padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.rbtn:hover{background:var(--hover)}
+.replybox{margin-top:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:15px;display:flex;gap:10px;align-items:flex-start}
+.replybox p{margin:0;flex:1;white-space:pre-wrap}
+.files{font:13.5px var(--mono);color:var(--faint);margin-top:6px;word-break:break-all}
+.tk tr.flagged td:first-child{box-shadow:inset 3px 0 0 var(--run)}
+/* ---------- clean ticket list ---------- */
+main{max-width:1160px;padding:24px 28px 56px}
+.kpis{gap:12px;margin-bottom:18px}
+.kpi{border:0;background:transparent;padding:4px 18px 4px 0;min-width:0;margin-right:18px;border-right:1px solid var(--line);border-radius:0}
+.kpi:last-child{border-right:0}
+.kpi b{font-size:26px;font-weight:650}
+.listbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.listbar .fchips{margin:0}
+.fchip{border:0;background:transparent;padding:6px 12px}
+.fchip:hover{background:var(--hover)}
+.fchip.on{background:var(--ink);color:var(--bg)}
+.bulk{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--faint)}
+.ghost{border:1px solid var(--line);background:transparent;border-radius:99px;padding:5px 12px;font-size:14px;cursor:pointer;color:var(--muted)}
+.ghost:hover{background:var(--hover);color:var(--ink)}
+.tklist{display:flex;flex-direction:column;gap:10px}
+.tki2{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 20px;display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:18px;align-items:start;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.tki2:hover{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));box-shadow:0 4px 18px rgba(0,0,0,.06)}
+.tki2 .when{font:13.5px var(--mono);color:var(--faint);line-height:1.6}
+.tki2 .when b{display:block;font:700 17px system-ui,"Segoe UI",sans-serif;color:var(--ink)}
+.tki2 .ttl{font-size:17px;font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tki2 .ttl a{color:var(--accent);text-decoration:none;font-weight:600;font-size:15.5px}
+.tki2 .ttl a:hover{text-decoration:underline}
+.tki2 .meta{font-size:14px;color:var(--faint);margin-top:3px}
+.tki2 .sum{font-size:15px;color:var(--muted);margin-top:8px;line-height:1.55;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;white-space:normal}
+.tki2.open .sum{display:none}
+.tki2 .side{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.tki2 .acts{display:flex;gap:6px}
+.pill{border:1px solid var(--line);background:transparent;border-radius:99px;padding:7px 13px;font-size:13.5px;cursor:pointer;color:var(--muted);white-space:nowrap}
+.pill:hover{color:var(--ink);background:var(--hover)}
+.pill.on{background:var(--ok-bg);border-color:transparent;color:var(--ok);font-weight:600}
+.pill.copy{color:var(--accent)}
+.tki2 .more2{grid-column:2 / 4;border-top:1px solid var(--line);padding-top:12px;margin-top:2px;cursor:default}
+.tki2.todo{border-left:3px solid var(--run)}
+@media (max-width:760px){.tki2{grid-template-columns:1fr;gap:10px}.tki2 .side{flex-direction:row;align-items:center;justify-content:space-between}.tki2 .more2{grid-column:1}}
+
+  #v-auto .pa-row input[type=checkbox], #v-auto .pa-row input[type=radio] { width:auto; min-width:0; flex:none; margin:0 4px 0 0; }
+  #v-auto .pa-row label { display:inline-flex; align-items:center; gap:4px; margin-right:12px; }
+  #v-auto #wtMin { width:56px; min-width:0; flex:none; }
+  #v-svc input[type=text], #v-gal input[type=text], #v-fix input[type=text], #v-site input[type=text], #v-ai input:not([type=checkbox]), #wtMin { background:transparent; color:inherit; border:1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius:8px; padding:7px 10px; font:inherit; }
+  #tool { position:fixed; inset:0; z-index:40; background:rgba(0,0,0,.55); overflow:auto; padding:24px 16px; }
+  #tool[hidden] { display:none; }
+  .tool-in { max-width:1160px; margin:0 auto; background:var(--bg); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .tool-hd { display:flex; align-items:center; gap:10px; margin-bottom:12px; font-size:16px; }
+  .bd-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; padding:12px 14px; margin-bottom:14px; }
+  .bd-bar .store { flex:1; min-width:220px; }
+  .bd-h { display:flex; gap:8px; align-items:center; margin:16px 0 8px; font-weight:600; }
+  .bd { margin-bottom:8px; padding:12px 14px; border-left:4px solid var(--idle); }
+  .bd.need { border-left-color:var(--err); } .bd.run { border-left-color:var(--run); } .bd.done { border-left-color:var(--ok); } .bd.wait { border-left-color:var(--accent); }
+  .bd .top1 { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; } .bd .sid1 { font-size:17px; font-weight:700; }
+  .bd .msg { margin-top:6px; white-space:pre-line; } .bd .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } .bd pre { max-height:260px; overflow:auto; white-space:pre-wrap; }
+  .sv-tbl { width:100%; border-collapse:collapse; } .sv-tbl td { padding:3px 6px; vertical-align:top; } .sv-tbl input { width:100%; box-sizing:border-box; }
+  .sv-tbl td:nth-child(2) { width:150px; } .sv-tbl td:nth-child(4) { width:44px; } .sv-tbl tr.chg input { border-color:var(--accent); } .sv-tbl tr.warn { background:color-mix(in srgb, var(--err) 14%, transparent); } .sv-tbl tr.del input { text-decoration:line-through; opacity:.55; }
+  .ga-grid { display:flex; flex-wrap:wrap; gap:8px; } .ga-grid figure { margin:0; width:120px; font-size:13px; overflow:hidden; } .ga-grid img { width:120px; height:120px; object-fit:cover; border-radius:8px; }
+
+  main{max-width:1320px;padding:22px 24px 56px}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  select,input[type=search],input[type=date],input[type=text],input[type=number]{min-height:42px}
+  select.chipsel{min-height:34px}
+  input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:var(--accent)}
+  .tool-in{max-width:1240px;padding:20px}.tool-hd{font-size:20px}
+  .zoomb{display:inline-flex;gap:2px}
+  #nowTxt{font-size:26px;line-height:1.25;margin:0 0 12px;font-weight:700;text-wrap:balance}
+  .v-row{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:16px}
+  .sw{display:inline-flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 14px;font-weight:600;font-size:15px;cursor:pointer}
+  .sw i{width:42px;height:24px;border-radius:12px;background:var(--line);position:relative;flex:none}.sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--muted)}
+  .sw[aria-checked="true"] i{background:var(--ok-bg)}.sw[aria-checked="true"] i::after{left:21px;background:var(--ok)}
+  .tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 20px}
+  .tools button{text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px;cursor:pointer;display:grid;gap:3px;align-content:start}
+  .tools button:hover{border-color:var(--accent)}.tools b{font-size:16px}.tools span{font-size:14px;color:var(--muted);line-height:1.35}
+  .lab{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 8px}
+  .bfil{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+  .bfil button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer;font-size:15px;font-weight:600}.bfil b{margin-left:6px;font-size:17px}
+  .bfil [aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+  .todo-box{background:var(--err-bg);border:1px solid var(--err);border-radius:10px;padding:14px 16px;margin-bottom:16px;display:grid;gap:10px}.todo-box[hidden],.start[hidden]{display:none}.todo-box .i{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+  .bcols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start;margin-bottom:26px}
+  .blist{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}.blist>div+div{border-top:1px solid var(--line)}
+  .bt{width:100%;text-align:left;border:0;background:none;padding:14px 16px;display:grid;gap:8px;cursor:pointer}.bt:hover{background:var(--hover)}.bt[aria-expanded="true"]{background:var(--hover);box-shadow:inset 4px 0 0 var(--accent)}.bt:focus-visible{outline-offset:-3px}
+  .bt .a{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.bt .sid1,.bdet .sid1{font-size:18px;font-weight:700}.l{font-weight:600;font-size:15px}
+  .l.need{color:var(--err)}.l.run{color:var(--run)}.l.done{color:var(--ok)}.l.wait{color:var(--accent)}
+  .trk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.trk span{font-size:13px;color:var(--faint);display:grid;gap:4px}.trk span::before{content:"";height:6px;border-radius:3px;background:var(--line)}
+  .trk .past::before{background:var(--ok)}.trk .now{color:var(--ink);font-weight:600}.trk .now::before{background:var(--accent)}.trk .now.run::before{background:var(--run)}.trk .now.need::before{background:var(--err)}
+  .bdet{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:16px;min-width:0}
+  .blist .bdet{border:0;border-top:1px solid var(--line);border-radius:0;background:var(--panel2)}
+  #bdSide{position:sticky;top:128px;max-height:calc(100vh - 146px);overflow:auto}
+  .bdet a,.ask-box a{color:var(--accent)}.bdet h3,.ask-box h3{font-size:15px;margin:0 0 6px}.bdet .acts{display:flex;flex-wrap:wrap;gap:8px}
+  .quote{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px 13px;white-space:pre-line;overflow-wrap:anywhere;font-size:16px}.quote+.quote{margin-top:8px}.quote small{display:block;color:var(--muted);font-size:14px;margin-bottom:3px}
+  .thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.thumbs img{height:130px;max-width:210px;object-fit:cover;border-radius:8px;border:1px solid var(--line);display:block}
+  .thumbs.sm{align-items:center}.thumbs.sm img{height:72px;max-width:110px}
+  .askbox>summary,.oldmsg>summary{list-style:none;cursor:pointer}.askbox>summary::-webkit-details-marker,.oldmsg>summary::-webkit-details-marker{display:none}
+  .askbox:not([open]) .quote{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+  .askbox .more{display:inline-block;margin-top:6px;color:var(--accent,#7aa2ff);font-weight:600}.askbox .more::after{content:"Xem hết ▾"}.askbox[open] .more::after{content:"Thu gọn ▴"}
+  .oldmsg{margin-top:10px}.oldmsg>summary{padding:4px 0}.oldmsg>summary::before{content:"▸ "}.oldmsg[open]>summary::before{content:"▾ "}
+  .ask-box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px;max-height:340px;overflow:auto}
+  .start{background:var(--panel);border:2px solid var(--accent);border-radius:12px;padding:18px 20px;margin-bottom:20px;display:grid;gap:12px}.start .i{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.start .i>div{flex:1;min-width:240px}
+  .sv-bar{position:sticky;bottom:0;z-index:2;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:12px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+  .sv-page>summary{cursor:pointer;padding:12px 14px;font-weight:600}.sv-page{margin-bottom:12px}
+  @media (max-width:1000px){.bcols{grid-template-columns:minmax(0,1fr)}#bdSide{display:none}.tools{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+  @media (max-width:560px){main{padding:14px 12px 40px}#nowTxt{font-size:22px}.trk span{font-size:12px}.clock{margin-left:0;flex-wrap:wrap}.tab{padding:9px 8px 10px}.sv-tbl tr:not([hidden]){display:grid;grid-template-columns:1fr 110px 44px;border-bottom:1px solid var(--line);padding:6px 0}.sv-tbl td:nth-child(2){width:auto}.sv-tbl td:nth-child(3){grid-column:1/-1;order:9}select,input[type=text],input[type=search]{max-width:100%}.pa-row input,.pa-row select{min-width:0 !important}}
+  .btn.primary,.ask .opt:not(.alt){color:#fff}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .btn.primary,:root:not([data-theme="light"]) .ask .opt:not(.alt){color:#0b1530}}
+  :root[data-theme="dark"] .btn.primary,:root[data-theme="dark"] .ask .opt:not(.alt){color:#0b1530}
+  .addrow input[type=text],#v-tickets input[type=search]{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px 10px}
+  @media (max-width:560px){.clk.sub{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div class="brand">Fastboy Monitor <span class="live" id="live"><span class="dot"></span><span id="liveTxt">đang kết nối…</span></span></div>
+    <div class="clock">
+      <div class="health" id="health" title="Trạng thái kết nối, tự kiểm tra mỗi 2 phút"><span class="chip idle">CRM …</span><span class="chip idle">Newzen …</span></div>
+      <span class="zoomb"><button class="themebtn" id="zOut" title="Chữ nhỏ lại" aria-label="Chữ nhỏ lại">A−</button><button class="themebtn" id="zIn" title="Chữ to lên" aria-label="Chữ to lên">A+</button></span>
+      <button class="themebtn" id="themeBtn" title="Đổi giao diện sáng / tối">🌓 Tự động</button>
+      <div class="clk" title="Ngày giờ dùng cho báo cáo (giờ Mỹ)"><b id="clkUs">—</b><span id="clkUsDay">—</span></div>
+      <div class="clk sub" title="Giờ Việt Nam"><b id="clkVn">—</b><span>giờ VN</span></div>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab on" data-tab="tickets">🗂 Ticket <span class="count" id="cTk">0</span></button>
+    <button class="tab" data-tab="activity">⚡ Hoạt động <span class="count" id="cRun">0</span></button>
+    <button class="tab" data-tab="set">⚙ Cài đặt</button>
+  </nav>
+</header>
+
+<main>
+  <div id="alerts"></div>
+  <div id="askWrap" hidden><h2 style="color:var(--accent)">❓ AI đang hỏi bạn</h2><div id="asks"></div></div>
+
+  <!-- ===== Tickets ===== -->
+  <section class="view" id="v-tickets">
+    <div class="start" id="startBox" hidden></div>
+    <h1 id="nowTxt" aria-live="polite">Đang tải ticket của bạn…</h1>
+    <div class="v-row"><button class="btn primary" id="bdNow">Xem ticket mới</button><button class="sw" id="bdToggle" role="switch" aria-checked="false"><i></i><span>Tự làm ticket</span></button><a class="btn" href="#so">Xuống sổ ticket</a><span class="store" id="bdInfo"></span></div>
+    <p class="lab">Công cụ không tốn token</p>
+    <div class="tools" id="tools"></div>
+    <div id="bdErr"></div>
+    <div class="todo-box" id="bdTodo" hidden></div>
+    <div class="bfil" id="bdFil" role="group" aria-label="Lọc ticket"></div>
+    <div class="bcols"><div class="blist" id="board"><div class="empty">Đang tải ticket của bạn…</div></div><aside id="bdSide"></aside></div>
+    <div class="bd-h" id="so" style="scroll-margin-top:130px;font-size:20px">Sổ ticket</div>
+    <div class="toolbar">
+      <div class="daynav">
+        <button id="dPrev" title="Ngày trước">‹</button>
+        <div class="daylbl"><span id="dLbl">—</span><small id="dSub">giờ Mỹ</small><input type="date" id="tkDay" title="Chọn ngày"></div>
+        <button id="dNext" title="Ngày sau">›</button>
+      </div>
+      <button class="btn" id="dToday">Hôm nay</button>
+      <input type="search" id="tkSearch" placeholder="Tìm ID tiệm, ticket, AE, nội dung…">
+      <span class="grow"></span>
+      <button class="btn primary" id="tkCopy" title="Copy các dòng (ID, Link, Start, Done, AE, Note) rồi dán vào dòng trống của sheet">📋 Copy dán sheet</button>
+      <a class="btn" id="tkCsv" href="/tickets.csv" download>⬇ CSV</a>
+    </div>
+    <div class="card pa-card addrow">
+      <b>+ Thêm ticket tự làm</b>
+      <input type="text" id="adTicket" placeholder="Link hoặc số ticket CRM">
+      <input type="text" id="adNote" placeholder="Note (vd popup, update service)">
+      <label class="store"><input type="checkbox" id="adRound"> lượt mới</label>
+      <button class="btn primary" id="adGo">Thêm vào sổ</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b id="kAll">0</b><span>ticket trong ngày</span></div>
+      <div class="kpi ok"><b id="kDone">0</b><span>đã xong</span></div>
+      <div class="kpi run"><b id="kWait">0</b><span>còn chờ / dở</span></div>
+      <div class="kpi"><b id="kReply">0</b><span>chưa gửi reply</span></div>
+      <div class="kpi"><b id="kBuild">0</b><span>lần build</span></div>
+    </div>
+    <div class="notesum" id="noteSum"></div>
+    <div class="listbar">
+      <div class="fchips" id="fchips"></div>
+      <span class="grow"></span>
+      <select id="tkSort" title="Sắp xếp"><option value="recent">Mới cập nhật trước</option><option value="sheet">Theo thứ tự sheet</option></select>
+      <label class="store"><input type="checkbox" id="tkCompact"> Gọn</label>
+      <div class="bulk" id="bulk">
+        <button class="ghost" id="bulkSend" title="Gửi Internal note cho các ticket đã xong mà chưa gửi">📨 Gửi note hàng loạt</button>
+        <span>Đánh dấu tất cả đang hiện:</span>
+        <button class="ghost" data-bulk="replied">✓ Đã reply</button>
+        <button class="ghost" data-bulk="closed">✓ Đã đóng</button>
+      </div>
+    </div>
+    <div class="tklist" id="tkBody"><div class="empty">—</div></div>
+    <p class="hint">Ngày báo cáo tính theo giờ Mỹ (<span id="tzName">Central</span>). Start Date = ngày nhận ticket; Done Date để trống khi “chờ duyệt / Tự làm tay / đang làm”. Bấm một dòng để xem chi tiết và reply soạn sẵn.</p>
+  </section>
+
+  <!-- ===== Tự làm ticket ===== -->
+  <section class="view" id="v-auto" hidden>
+    <div class="card pa-card">
+      <div class="pa-row">
+        <b>AI làm ticket</b>
+        <label><input type="radio" name="auAgent" value="auto" checked> Tự chọn</label>
+        <label><input type="radio" name="auAgent" value="key"> API key</label>
+        <label><input type="radio" name="auAgent" value="claude"> Claude Code trên máy</label>
+        <button class="pill" id="auCheck">Kiểm tra lại</button>
+        <span class="store" id="auAgentSt">...</span>
+      </div>
+      <div class="store" style="margin-top:6px">AI của riêng bạn. Claude Code cần đăng nhập 1 lần bằng login-claude.ps1. Chỉ dùng tool Newzensite, không gửi gì lên CRM. Ticket account tự bỏ qua. Chỗ cần bạn quyết sẽ hiện ở mục "AI đang hỏi bạn".</div>
+    </div>
+    <div class="card pa-card">
+      <div class="pa-row"><b>👀 Tự canh ticket</b> <span class="chip idle" id="wtSt">...</span>
+        <label>mỗi <input type="number" id="wtMin" min="2" max="60" style="width:56px"> phút</label><span class="grow"></span>
+        <button class="btn" id="wtTest">Xem thử (không làm)</button><button class="btn primary" id="wtGo">Bật</button></div>
+      <div class="pa-row" style="margin-top:6px">Tự làm loại:
+        <label><input type="checkbox" data-wt="popup"> Popup</label><label title="Up ảnh nail / ảnh tiệm vào gallery. Cần bộ nhận diện ảnh."><input type="checkbox" data-wt="gallery"> Gallery</label><label><input type="checkbox" data-wt="service"> Dịch vụ/giá</label><label><input type="checkbox" data-wt="info"> Thông tin</label><label><input type="checkbox" data-wt="design"> Design</label><label><input type="checkbox" data-wt="effect"> Effect</label><label><input type="checkbox" data-wt="other"> Khác</label></div>
+      <div class="store" style="margin-top:6px">Chỉ lấy ticket giao cho bạn, không cần dán id hay link, không tốn token lúc canh. Có yêu cầu mới của AE thì tự đọc, tự làm, tự xem web, ghi sổ và báo. Chỗ mơ hồ thì hỏi bạn bằng nút ở đầu trang. Không gửi gì lên CRM.</div>
+      <div class="store" id="wtLog" style="white-space:pre-line"></div>
+    </div>
+  </section>
+
+  <!-- ===== AI ===== -->
+  <section class="view" id="v-ai" hidden>
+    <div class="card pa-card">
+      <div class="pa-row"><b>AI của bạn</b><span class="chip idle" id="aiSt">...</span></div>
+      <div class="pa-row" style="margin-top:8px"><select id="aiProv"><option value="claude">Claude</option><option value="openai">ChatGPT (OpenAI)</option><option value="gemini">Gemini</option></select>
+        <input type="password" id="aiKey" placeholder="dán API key" autocomplete="off" style="min-width:300px"><button class="btn primary" id="aiSave">Lưu và dùng</button><button class="btn" id="aiDel">Xóa key</button></div>
+      <div class="pa-row" style="margin-top:8px"><label>Model đọc poster <input list="aiModels" id="aiRead" style="min-width:210px"></label><label>Model làm ticket <input list="aiModels" id="aiAgent" style="min-width:210px"></label><button class="btn" id="aiList">Xem model của key</button><datalist id="aiModels"></datalist></div>
+      <div class="store" style="margin-top:8px">Key chỉ lưu trên máy này và chỉ gửi tới đúng hãng AI đó. Đây là <b>API key</b> (trả theo lượt dùng), không phải tài khoản ChatGPT/Gemini/Claude trên web. Không có key vẫn dùng được Popup nhanh, Sửa nhanh và sổ ticket.<br>Nội dung ticket và ảnh sẽ được gửi cho hãng AI. Key Gemini miễn phí: Google có thể dùng nội dung đó. Mật khẩu ghi dạng "pass: ..." được ẩn trước khi gửi, dạng khác thì không chắc.</div>
+    </div>
+    <div class="card pa-card">
+      <div class="pa-row"><b>👁 Nhận diện ảnh</b><span class="chip idle" id="viSt">...</span><span class="grow"></span><button class="btn primary" id="viGo" hidden>Cài bộ nhận diện ảnh</button></div>
+      <div class="store" style="margin-top:8px">Không bắt buộc, không tốn token: chạy ngay trên máy này, không gửi ảnh đi đâu. Có bộ này thì "Làm luôn" và "Tự làm ticket" tự xem ảnh AE gửi: ảnh nail lên mục nail, ảnh tiệm lên mục salon (AE ghi mục nào thì theo mục đó), poster lên popup, file zip tự giải nén. Chưa cài thì vẫn chạy như cũ, ticket có ảnh dừng ở "Cần bạn".<br>Cài 1 lần, tải khoảng 450 MB, vài phút. Ảnh không chắc là gì thì tool vẫn dừng hỏi bạn.</div>
+      <div class="store" id="viLog" style="white-space:pre-line;margin-top:6px"></div>
+    </div>
+  </section>
+
+  <!-- ===== Activity ===== -->
+  <section class="view" id="v-activity" hidden>
+    <div class="toolbar">
+      <select id="fClient"><option value="">Mọi client</option></select>
+      <select id="fProject"><option value="">Mọi project</option></select>
+      <select id="fKind">
+        <option value="">Mọi loại lệnh</option>
+        <option value="change">Sửa site / build</option>
+        <option value="visual">Chụp / kiểm tra</option>
+        <option value="read">Đọc / tìm</option>
+      </select>
+      <input type="search" id="fText" placeholder="Tìm tool, file, url, kết quả…">
+      <label class="chk"><input type="checkbox" id="fErr"> chỉ lỗi</label>
+      <span class="grow"></span>
+      <button class="btn" id="btnNotify" title="Báo khi build/rollback xong hoặc có lỗi">🔔 Bật thông báo</button>
+    </div>
+    <div class="kpis">
+      <div class="kpi run"><b id="sRun">0</b><span>đang chạy</span></div>
+      <div class="kpi"><b id="sCalls">0</b><span>lệnh hôm nay</span></div>
+      <div class="kpi ok"><b id="sBuild">0</b><span>build / rollback</span></div>
+      <div class="kpi"><b id="sErr" style="color:var(--err)">0</b><span>lỗi</span></div>
+      <div class="kpi"><b id="sProj">0</b><span>project</span></div>
+    </div>
+    <div class="act-grid">
+      <div>
+        <div id="runningWrap" hidden><h2>Đang chạy</h2><div class="card" id="running" style="margin-bottom:16px"></div></div>
+        <h2>Dòng thời gian</h2>
+        <div class="card" id="list"><div class="empty">Chưa có thao tác nào.</div></div>
+      </div>
+      <aside class="side">
+        <h2>Phiên làm việc</h2>
+        <div class="card" id="sessions"><div class="empty">—</div></div>
+        <h2>Màu lệnh</h2>
+        <div class="card legend">
+          <span class="tool k-change">push_files</span> sửa site / build / upload<br>
+          <span class="tool k-visual">screenshot</span> chụp, kiểm tra giao diện<br>
+          <span class="tool k-read">read_file</span> chỉ đọc<br>
+          <span class="tool k-auth">ticket_done</span> hệ thống / ticket / hỏi
+        </div>
+      </aside>
+    </div>
+  </section>
+</main>
+<div id="tool" hidden><div class="tool-in"><div class="tool-hd"><b id="toolName"></b><span class="grow"></span><button class="btn" id="toolX">✕ Đóng</button></div>
+  <div class="ask-box" id="toolAsk" hidden></div>
+  <!-- ===== Popup nhanh ===== -->
+  <section class="view" id="v-popup" hidden>
+    <div class="toolbar">
+      <input type="search" id="paTicket" placeholder="Số ticket CRM hoặc link (vd 1612149)" style="min-width:320px">
+      <button class="btn primary" id="paPlan">🔎 Phân tích</button>
+      <span class="store">Đọc ticket và popup hiện tại. Có key AI thì AI đọc ngày (1 lượt), không có thì bạn tự nhập ngày, 0 token. Chưa sửa gì cho tới khi bấm Đưa popup lên web.</span>
+    </div>
+    <div id="paOut"></div>
+  </section>
+
+  <!-- ===== Service ===== -->
+  <section class="view" id="v-svc" hidden>
+    <div class="card pa-card">
+      <div class="pa-row"><input type="text" id="svStore" placeholder="Số tiệm (vd 6817)" style="width:150px"><button class="btn" id="svFind">Tìm project</button><select id="svProject" style="min-width:300px"><option value="">Chưa chọn project</option></select><button class="btn primary" id="svLoad">Tải bảng giá</button></div>
+      <div class="pa-row" style="margin-top:8px"><input type="text" id="svTicket" placeholder="Ticket CRM (để ghi sổ, và cho AI đọc)" style="min-width:290px"><button class="btn" id="svAi" disabled>🤖 AI đọc ticket (2 lần)</button><button class="btn" id="svWhole" disabled title="AE gửi menu mới hoàn toàn">📋 Thay cả menu mới</button></div>
+      <div class="store" style="margin-top:6px">Sửa thẳng trên bảng thì 0 token. AI đọc bảng giá 2 lần độc lập rồi điền vào bảng, dòng đỏ là chỗ phải xem lại với ticket. Chưa sửa web cho tới khi bấm Đưa lên web thật.</div>
+    </div>
+    <div id="svDoubt"></div><div id="svOut"></div>
+  </section>
+
+  <!-- ===== Gallery ===== -->
+  <section class="view" id="v-gal" hidden>
+    <div class="card pa-card">
+      <div class="pa-row"><input type="text" id="gaStore" placeholder="Số tiệm (vd 6817)" style="width:150px"><button class="btn" id="gaFind">Tìm project</button><select id="gaProject" style="min-width:300px"><option value="">Chưa chọn project</option></select><button class="btn primary" id="gaLoad">Tải gallery</button></div>
+      <div class="pa-row" style="margin-top:8px"><input type="text" id="gaTicket" placeholder="Ticket CRM" style="width:220px"><button class="btn" id="gaFromTicket">Lấy ảnh trong ticket</button><label class="btn">Chọn ảnh trên máy / ổ X, Z<input type="file" id="gaFiles" accept="image/*" multiple hidden></label></div>
+      <div class="store" style="margin-top:6px">0 token. Chỉ thêm ảnh lên đầu danh mục, tự nén dưới 500 KB, không xóa ảnh cũ.</div>
+    </div>
+    <div id="gaOut"></div><div class="card pa-card"><div class="store" id="gaMsg">Chưa có ảnh nào.</div><div class="ga-grid" id="gaPics"></div></div>
+    <div class="toolbar"><select id="gaCat" style="min-width:260px"><option value="">Chưa tải gallery</option></select><input type="text" id="gaAlt" placeholder="Alt ảnh (vd tên tiệm)" style="min-width:220px"><span class="grow"></span><button class="btn primary" id="gaGo">Thêm ảnh lên web</button></div>
+    <div id="gaJob"></div>
+  </section>
+
+  <!-- ===== Đóng / mở web ===== -->
+  <section class="view" id="v-site" hidden>
+    <div class="card pa-card">
+      <div class="pa-row"><input type="text" id="stStore" placeholder="Số tiệm (vd 3928)" style="width:170px"><button class="btn" id="stFind">Tìm project</button><select id="stProject" style="min-width:300px"><option value="">Chưa chọn project</option></select><button class="btn primary" id="stLoad">Xem trạng thái</button></div>
+      <div class="pa-row" style="margin-top:8px"><input type="text" id="stTicket" placeholder="Ticket CRM (để ghi sổ)" style="width:240px"></div>
+      <div class="store" style="margin-top:6px">0 token, không build. Đổi Project Status trong CMS sang Maintenance, web trả về 503. Không xóa gì, mở lại được.</div>
+    </div>
+    <div id="stOut"></div><div id="stJob"></div>
+  </section>
+
+  <!-- ===== Tuyết rơi ===== -->
+  <section class="view" id="v-snow" hidden>
+    <div class="card pa-card">
+      <div class="pa-row"><input type="text" id="snStore" placeholder="Số tiệm (vd 20948)" style="width:170px"><button class="btn" id="snFind">Tìm project</button><select id="snProject" style="min-width:300px"><option value="">Chưa chọn project</option></select><button class="btn primary" id="snLoad">Xem web</button></div>
+      <div class="pa-row" style="margin-top:8px"><input type="text" id="snTicket" placeholder="Ticket CRM (để ghi sổ)" style="width:240px"></div>
+      <div class="store" style="margin-top:6px">0 token. Thêm tuyết rơi (giống web 11528) vào layouts/default.vue rồi build. Gỡ được phần tool đã thêm. Hiệu ứng cũ của plugin Newzen Effect thì tool chỉ báo, bạn tắt trong CMS.</div>
+    </div>
+    <div id="snOut"></div><div id="snJob"></div>
+  </section>
+
+  <!-- ===== Sửa nhanh ===== -->
+  <section class="view" id="v-fix" hidden>
+    <div class="card pa-card">
+      <div class="pa-row"><input type="text" id="fxStore" placeholder="Số tiệm (vd 6817)" style="width:150px"><button class="btn" id="fxFind">Tìm project</button><select id="fxProject" style="min-width:300px"><option value="">Chưa chọn project</option></select></div>
+      <div class="pa-row" style="margin-top:8px"><input type="text" id="fxOld" placeholder="Nội dung CŨ (SĐT, link, email, giá, giờ, tên...)" style="min-width:320px"><button class="btn primary" id="fxScan">🔎 Tìm trên web</button></div>
+      <div class="store" style="margin-top:6px">Không dùng AI, 0 token. SĐT viết kiểu nào cũng tìm ra, kể cả nút gọi. Chưa sửa gì cho tới khi bấm Thay trên web thật.</div>
+    </div>
+    <div id="fxOut"></div>
+  </section>
+
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const CHANGE = new Set(["push_files","build","edit_file","stage_file","stage_files","unstage","rollback","upload_media","upgrade_plugin","set_timezone"]);
+const VISUAL = new Set(["screenshot","check_contrast","preview_media","check_popup"]);
+const AUTH = new Set(["login","token_status","open_monitor","crm_login","crm_status","ask_user","ticket_done","tickets_today"]);
+const BUILDS = new Set(["push_files","build","rollback"]);
+const STALE_MS = 30 * 60 * 1000; // a call "running" longer than this lost its MCP process
+const kind = (t) => CHANGE.has(t) ? "change" : VISUAL.has(t) ? "visual" : AUTH.has(t) ? "auth" : "read";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const store = { get(k){try{return localStorage.getItem(k)}catch{return null}}, set(k,v){try{localStorage.setItem(k,v)}catch{}} };
+
+// ---------- time (report clock = US) ----------
+let TZ = "America/Chicago";
+const VN_TZ = "Asia/Ho_Chi_Minh";
+const fmt = (opts, tz = TZ) => new Intl.DateTimeFormat("en-US", { timeZone: tz, ...opts });
+const usDay = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(d));
+const usTime = (ts) => fmt({ hour: "numeric", minute: "2-digit" }).format(new Date(ts));
+const usTimeSec = (ts) => fmt({ hour: "numeric", minute: "2-digit", second: "2-digit" }).format(new Date(ts));
+const vnTime = (ts) => new Intl.DateTimeFormat("vi-VN", { timeZone: VN_TZ, hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", hour12: false }).format(new Date(ts));
+const WD = ["Chủ nhật","Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy"];
+const dayParts = (day) => { const [y, m, d] = day.split("-").map(Number); return { y, m, d, wd: new Date(Date.UTC(y, m - 1, d)).getUTCDay() }; };
+const dayLabel = (day) => { const p = dayParts(day); return `${WD[p.wd]}, ${p.m}/${p.d}/${p.y}`; };
+const shiftDay = (day, n) => { const p = dayParts(day); const t = new Date(Date.UTC(p.y, p.m - 1, p.d + n)); return t.toISOString().slice(0, 10); };
+const fmtDur = (ms) => ms == null ? "" : ms < 1000 ? `${ms}ms` : ms < 60000 ? `${(ms / 1000).toFixed(1)}s` : ms < 3600000 ? `${Math.floor(ms / 60000)}m${String(Math.round(ms % 60000 / 1000)).padStart(2, "0")}` : `${Math.floor(ms / 3600000)}h${String(Math.floor(ms % 3600000 / 60000)).padStart(2, "0")}`;
+
+function tickClock() {
+  const now = new Date();
+  $("clkUs").textContent = fmt({ hour: "numeric", minute: "2-digit" }).format(now) + " " + (TZ.includes("Chicago") ? "CT" : TZ.split("/").pop());
+  $("clkUsDay").textContent = "Mỹ · " + dayLabel(usDay(now));
+  $("clkVn").textContent = vnTime(now);
+}
+
+// ---------- theme: auto (system) → light → dark ----------
+const THEMES = [["auto", "🌓 Tự động"], ["light", "☀️ Sáng"], ["dark", "🌙 Tối"]];
+function applyTheme(t) {
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+  $("themeBtn").textContent = (THEMES.find((x) => x[0] === t) || THEMES[0])[1];
+}
+let theme = store.get("theme") || "auto";
+applyTheme(theme);
+$("themeBtn").addEventListener("click", () => {
+  const i = THEMES.findIndex((x) => x[0] === theme);
+  theme = THEMES[(i + 1) % THEMES.length][0];
+  store.set("theme", theme);
+  applyTheme(theme);
+});
+
+// ---------- text size ----------
+let zoom = Number(store.get("zoom")) || 1;
+const setZoom = (z) => { zoom = Math.min(1.4, Math.max(0.8, Math.round(z * 10) / 10)); document.documentElement.style.zoom = zoom; store.set("zoom", zoom); };
+setZoom(zoom); $("zOut").addEventListener("click", () => setZoom(zoom - 0.1)); $("zIn").addEventListener("click", () => setZoom(zoom + 0.1));
+
+// ---------- tabs ----------
+function showTab(t) {
+  for (const b of document.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.tab === t);
+  $("v-tickets").hidden = t !== "tickets";
+  $("v-activity").hidden = t !== "activity";
+  $("v-auto").hidden = $("v-ai").hidden = t !== "set";
+  store.set("tab", t);
+  if (t === "set") { auLoadAgents(); wtLoad(); aiLoad(); }
+  if (t === "activity") render();
+}
+// Hand tools open on top of the ticket window, already filled with that ticket.
+const TOOLS = { // name, view, picker, one line
+  popup: ["Treo popup", "v-popup", "pa", "Poster lên đầu, bỏ poster hết hạn"], svc: ["Sửa giá, dịch vụ", "v-svc", "sv", "Mọi trang có bảng giá, gồm trang con"],
+  gal: ["Thêm ảnh gallery", "v-gal", "ga", "Lấy từ ticket hoặc máy, tự nén"], fix: ["Sửa SĐT, link, giờ", "v-fix", "fx", "Tìm chữ cũ, thay chữ mới"],
+  site: ["Đóng, mở web", "v-site", "st", "Bật Maintenance, web ra 503"], snow: ["Tuyết rơi", "v-snow", "sn", "Thêm hoặc gỡ tuyết, báo effect cũ"] };
+$("tools").innerHTML = Object.entries(TOOLS).map(([k, t]) => `<button data-open="${k}"><b>${t[0]}</b><span>${t[3]}</span></button>`).join("");
+$("tools").addEventListener("click", (ev) => { const b = ev.target.closest("[data-open]"); if (b) openTool(b.dataset.open); });
+function openTool(t, ticket, mode = "") {
+  const [name, view, pick] = TOOLS[t]; curTool = { t, ticket: ticket ? String(ticket) : "", mode };
+  for (const x of Object.values(TOOLS)) $(x[1]).hidden = x[1] !== view;
+  const x = ticket && (crmData?.items || []).find((i) => i.id === String(ticket));
+  $("toolName").textContent = x ? `${name}: id${x.store_id}` : name; $("tool").hidden = false; $("tool").scrollTop = 0; document.body.style.overflow = "hidden"; $("toolX").focus({ preventScroll: true });
+  const sel = $(pick + "Pick"); sel.dispatchEvent(new Event("focus"));
+  if (ticket && [...sel.options].some((o) => o.value === String(ticket))) { sel.value = String(ticket); sel.dispatchEvent(new Event("change")); }
+  else if (ticket && t === "popup") { $("paTicket").value = ticket; $("paPlan").click(); }
+  toolAsk(["svc", "fix", "site", "snow"].includes(t) ? ticket : null);
+}
+// The AE's words stay on top of the tool, so nobody has to switch windows.
+async function toolAsk(id) {
+  $("toolAsk").dataset.id = id || ""; $("toolAsk").hidden = !id; if (!id) return;
+  $("toolAsk").innerHTML = "Đang đọc ticket…"; const v = await tvLoad(id);
+  if ($("toolAsk").dataset.id === String(id)) $("toolAsk").innerHTML = "<h3>AE nhờ gì</h3>" + tvHtml(v, "tool" + id);
+}
+const closeTool = () => { $("tool").hidden = true; document.body.style.overflow = ""; };
+for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => showTab(b.dataset.tab));
+
+function clientLabel(c) {
+  const n = String(c || "unknown").toLowerCase();
+  if (n.includes("claude")) return { cls: "claude", name: "Claude" + (n.includes("code") ? " Code" : "") };
+  if (n.includes("antigravity") || n.includes("gemini") || n.includes("google")) return { cls: "anti", name: "Antigravity" };
+  return { cls: "other", name: c || "không rõ" };
+}
+
+// ================= TICKETS =================
+let tkRows = [];
+let tkOpen = new Set();
+let tkDirty = false;
+const stripSubject = (s) => String(s || "").replace(/^\s*(ID\s*#?\s*)?\d+\s*[-–:]\s*/i, "").trim();
+const KINDS = { "xong": "ok", "chờ AE": "info", "chờ duyệt": "err", "Tự làm tay": "idle", "đang làm": "run" };
+const isDone = (r) => (r.kind || "xong") === "xong";
+// Auto lines written by builds ("Sửa content/index.yml, data/…") are file lists, not summaries.
+const isFileLine = (w) => /^Sửa\s+[\w./-]+\.(ya?ml|json|vue|scss|css|ts|js|html|astro|md)(\s*,|$)/i.test(String(w).trim());
+let tkFilter = store.get("tkFilter") || "";
+
+// Status chip = a dropdown: pick xong / chờ AE / chờ duyệt / Tự làm tay / đang làm (saved to the log).
+function statusChip(r) {
+  const k = r.kind || "xong", raw = String(r.status || "").trim();
+  const detail = raw && raw.toLowerCase() !== k.toLowerCase() && !Object.keys(KINDS).includes(raw) && !/^(đã build|done)$/i.test(raw) ? raw : "";
+  const opts = Object.keys(KINDS).map((s) => `<option value="${esc(s)}"${s === k ? " selected" : ""}>${s === "xong" ? "✓ xong" : esc(s)}</option>`).join("");
+  return `<select class="chip chipsel ${KINDS[k] || "idle"}" data-status="1" title="Đổi trạng thái (xong / chờ AE có Done Date; chờ duyệt / Tự làm tay / đang làm để trống Done Date)">${opts}</select>${detail ? `<div class="store" style="margin-top:4px">${esc(detail.length > 40 ? detail.slice(0, 39) + "…" : detail)}</div>` : ""}`;
+}
+
+function curDay() { return $("tkDay").value || usDay(); }
+function setDay(day) { $("tkDay").value = day; loadTickets(); }
+
+async function loadTickets() {
+  const day = curDay();
+  const today = usDay();
+  $("dLbl").textContent = dayLabel(day);
+  $("dSub").textContent = day === today ? "hôm nay · giờ Mỹ" : day === shiftDay(today, -1) ? "hôm qua · giờ Mỹ" : "giờ Mỹ";
+  $("dNext").disabled = day >= today;
+  $("dToday").disabled = day === today;
+  $("tkCsv").href = `/tickets.csv?day=${day}`;
+  $("tkCsv").setAttribute("download", `tickets-${day}.csv`);
+  try { tkRows = await (await fetch(`/tickets?day=${day}`, { cache: "no-store" })).json(); } catch { return; }
+  if (day === today) $("cTk").textContent = tkRows.length;
+  renderTickets();
+}
+
+function renderTickets() {
+  const q = $("tkSearch").value.trim().toLowerCase();
+  const counts = { "": tkRows.length, noreply: tkRows.filter((r) => !r.replied).length };
+  for (const k of Object.keys(KINDS)) counts[k] = tkRows.filter((r) => (r.kind || "xong") === k).length;
+  $("fchips").innerHTML = [["", "Tất cả"], ...Object.keys(KINDS).map((k) => [k, k]), ["noreply", "Chưa gửi reply"]]
+    .filter(([k]) => k === "" || counts[k])
+    .map(([k, label]) => `<button class="fchip ${tkFilter === k ? "on" : ""}" data-f="${esc(k)}">${esc(label)}<span>${counts[k]}</span></button>`).join("");
+  const rows = tkRows
+    .filter((r) => !tkFilter || (tkFilter === "noreply" ? !r.replied : (r.kind || "xong") === tkFilter))
+    .filter((r) => !q || JSON.stringify(r).toLowerCase().includes(q))
+    .sort(($("tkSort").value === "sheet")
+      ? (a, b) => String(a.first_at || a.first_time || "").localeCompare(String(b.first_at || b.first_time || ""))
+      : (a, b) => String(b.last_at || b.last_time || "").localeCompare(String(a.last_at || a.last_time || "")));
+  document.body.classList.toggle("compact", $("tkCompact").checked);
+  // Day summary by sheet note (popup 6 · update service 4 …)
+  const byNote = {};
+  for (const r of tkRows) for (const n of String(r.note || "khác").split(/\s*,\s*/)) if (n) byNote[n.toLowerCase()] = (byNote[n.toLowerCase()] || 0) + 1;
+  $("noteSum").innerHTML = Object.keys(byNote).length
+    ? Object.entries(byNote).sort((a, b) => b[1] - a[1]).map(([n, c]) => `<span class="chip idle">${esc(n)} <b>${c}</b></span>`).join("")
+    : "";
+  const done = tkRows.filter(isDone).length;
+  $("kAll").textContent = tkRows.length;
+  $("kDone").textContent = done;
+  $("kWait").textContent = tkRows.length - done;
+  $("kReply").textContent = counts.noreply;
+  $("kBuild").textContent = tkRows.reduce((n, r) => n + (r.builds || []).length, 0);
+  $("tkCopy").textContent = `📋 Copy dán sheet (${tkRows.length})`;
+  $("tkCopy").disabled = !tkRows.length;
+  tkShown = rows;
+  if (!rows.length) { $("tkBody").innerHTML = `<div class="empty">${tkRows.length ? "Không có ticket nào khớp." : "Chưa có ticket nào trong ngày này."}</div>`; return; }
+  $("tkBody").innerHTML = rows.map((r) => {
+    const id = String(r.ticket_id), rk = rkey(r), open = tkOpen.has(rk), round = Number(r.round) || 1;
+    const all = r.work_done || [];
+    const work = all.filter((w) => !isFileLine(w));
+    const files = [...new Set([...(r.files || []), ...all.filter(isFileLine).flatMap((w) => w.replace(/^Sửa\s+/i, "").split(/\s*,\s*/))])];
+    const t = r.first_at ? usTime(r.first_at) : (r.first_time || "");
+    const todo = !isDone(r) || !r.replied || !r.closed;
+    return `<div class="tki2 ${open ? "open" : ""} ${todo ? "todo" : ""}" data-tk="${esc(rk)}">
+      <div class="when" title="${r.first_at ? "VN " + esc(vnTime(r.first_at)) : ""}"><b>${esc(r.store_id || "—")}</b>${esc(t)}</div>
+      <div>
+        <div class="ttl"><span class="notetxt" data-stop="1" data-editnote="1" title="Bấm để sửa Note (cột Note trên sheet)">${esc(r.note || stripSubject(r.subject))} <span class="pen">✏️</span></span> <a href="${esc(r.link)}" target="_blank" rel="noopener">#${esc(id)}</a>${round > 1 ? ` <span class="chip info" title="Ticket được assign lại, làm lần ${round}">lượt ${round}</span>` : ""}</div>
+        <div class="meta">${esc(r.store || "")}${r.sender ? " · " + esc(r.sender) : ""}${r.project_id ? " · project " + esc(r.project_id) : ""}</div>
+        ${work.length ? `<div class="sum">${esc(work[work.length - 1])}</div>` : ""}
+      </div>
+      <div class="side" data-stop="1">
+        ${statusChip(r)}
+        <div class="acts">
+          <button class="pill copy" data-shcopy="1" title="Copy báo cáo (ID, Link, Start, Done, AE, Note) rồi dán vào sheet">📊 Báo cáo</button>
+          ${r.reply ? `<button class="pill copy" data-copy="reply" title="Copy reply soạn sẵn">📋 Reply</button>` : ""}
+          ${!r.replied ? `<button class="pill send" data-sendnote="1" title="Gửi Internal note lên CRM (xác nhận trước khi gửi)">📨 Gửi note</button>` : ""}
+          <button class="pill ${r.replied ? "on" : ""}" data-flag="replied">${r.replied ? "✓ " : ""}Đã reply</button>
+          <button class="pill ${r.closed ? "on" : ""}" data-flag="closed">${r.closed ? "✓ " : ""}Đã đóng</button>
+        </div>
+      </div>
+      ${open ? `<div class="more2" data-stop="1">
+        ${work.length ? `<ol class="steps">${work.map((w) => `<li>${esc(w)}</li>`).join("")}</ol>` : `<div class="store">Chưa có tóm tắt việc đã làm.</div>`}
+        <div class="replybox"><textarea class="replyedit" rows="3" data-replyedit="1">${esc(r.reply || "Hi team,\nĐã update theo yêu cầu\nThanks")}</textarea>
+          <div class="acts"><button class="pill copy" data-copy="reply">📋 Copy</button><button class="pill" data-savereply="1">💾 Lưu</button><button class="pill send" data-sendnote="1">📨 Gửi note này</button></div></div>
+        <div class="acts" style="margin-top:8px"><button class="pill danger" data-delrow="1" title="Bỏ dòng này khỏi sổ (ticket chưa xong / ghi nhầm)">🗑 Xóa khỏi sổ</button></div>
+        ${files.length ? `<div class="files">${files.length} file đã sửa: ${files.map(esc).join(", ")}</div>` : ""}
+        <div class="kv">
+          ${r.builds?.length ? `<span>Build: <b class="mono">${r.builds.map(esc).join(", ")}</b></span>` : ""}
+          ${r.start_date ? `<span>Nhận ticket: <b>${esc(r.start_date)}</b></span>` : ""}
+          ${r.last_at ? `<span>Cập nhật: <b>${esc(usTime(r.last_at))}</b> (VN ${esc(vnTime(r.last_at))})</span>` : r.last_time ? `<span>Cập nhật: <b>${esc(r.last_time)}</b></span>` : ""}
+          ${r.agent ? `<span>Agent: <b>${esc(clientLabel(r.agent).name)}</b></span>` : ""}
+        </div></div>` : ""}
+    </div>`;
+  }).join("");
+}
+let tkShown = [];
+
+// One card per (ticket, round): a ticket reassigned after we returned it is a new row.
+const rkey = (r) => `${r.ticket_id}#${Number(r.round) || 1}`;
+// Sheet cells of one ticket (same as "Copy dán sheet"): ID, Link, Start, Done, AE, Note.
+const sheetCells = (r) => r.sheet || [r.store_id || "", r.link || "", r.start_date || r.day || "", "", r.sender || "", r.note || stripSubject(r.subject)];
+
+async function setFlag(r, flag, value) {
+  r[flag] = value;
+  try { await fetch("/ticket-flag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ day: r.day, ticket_id: String(r.ticket_id), round: Number(r.round) || 1, [flag]: value }) }); } catch { toast("Không lưu được"); }
+}
+
+$("fchips").addEventListener("click", (ev) => {
+  const b = ev.target.closest(".fchip"); if (!b) return;
+  tkFilter = b.dataset.f; store.set("tkFilter", tkFilter); renderTickets();
+});
+$("bulk").addEventListener("click", async (ev) => {
+  const b = ev.target.closest("[data-bulk]"); if (!b) return;
+  const flag = b.dataset.bulk, list = tkShown.filter((r) => !r[flag]);
+  if (!list.length) return toast("Tất cả đã được đánh dấu rồi");
+  await Promise.all(list.map((r) => setFlag(r, flag, true)));
+  toast(`Đã đánh dấu ${list.length} ticket “${flag === "replied" ? "đã reply" : "đã đóng"}”`);
+  renderTickets();
+});
+$("tkBody").addEventListener("click", async (ev) => {
+  const card = ev.target.closest(".tki2"); if (!card) return;
+  const r = tkRows.find((x) => rkey(x) === card.dataset.tk); if (!r) return;
+  const base = { day: r.day, ticket_id: String(r.ticket_id), round: Number(r.round) || 1 };
+  if (ev.target.closest("[data-editnote]")) {
+    const note = prompt(`Note cho ${r.store_id || r.ticket_id} (cột Note trên sheet):`, r.note || "");
+    if (note === null) return;
+    const res = await paPost("/ticket-edit", { ...base, note });
+    if (!res.ok) return toast("Không lưu được note");
+    r.note = note.trim(); r.sheet = null; toast("Đã sửa note"); return loadTickets();
+  }
+  if (ev.target.closest("[data-savereply]")) {
+    const ta = card.querySelector("[data-replyedit]");
+    const res = await paPost("/ticket-edit", { ...base, reply: ta.value });
+    if (res.ok) { r.reply = ta.value; toast("Đã lưu nội dung note"); } else toast("Không lưu được");
+    return;
+  }
+  if (ev.target.closest("[data-sendnote]")) {
+    const ta = card.querySelector("[data-replyedit]");
+    const text = (ta ? ta.value : r.reply || "").trim() || "Hi team,\nĐã update theo yêu cầu\nThanks";
+    if (!confirm(`Gửi Internal note lên CRM ticket ${r.ticket_id} (${r.store_id || ""})?\n\n${text}`)) return;
+    const res = await paPost("/crm-note", { ...base, text });
+    if (!res.ok) return toast("Gửi lỗi: " + (res.error || ""));
+    toast(res.duplicate ? "Note này đã có trên CRM, không gửi lại" : "Đã gửi note lên CRM");
+    r.replied = true; return renderTickets();
+  }
+  if (ev.target.closest("[data-delrow]")) {
+    if (!confirm(`Xóa dòng ${r.store_id || r.ticket_id}${(Number(r.round) || 1) > 1 ? " (lượt " + r.round + ")" : ""} khỏi sổ báo cáo ngày ${r.day}?`)) return;
+    const res = await paPost("/ticket-delete", base);
+    if (!res.ok) return toast("Không xóa được");
+    toast("Đã xóa khỏi sổ"); return loadTickets();
+  }
+  if (ev.target.closest("[data-shcopy]")) {
+    try { await navigator.clipboard.writeText(sheetCells(r).map((v) => String(v).replace(/[\t\r\n]+/g, " ")).join("\t")); toast("Đã copy báo cáo — bấm ô ID của dòng trống trong sheet rồi Ctrl+V"); } catch { toast("Không copy được"); }
+    return;
+  }
+  const cp = ev.target.closest("[data-copy]");
+  if (cp) { try { await navigator.clipboard.writeText(r.reply || ""); toast("Đã copy reply — dán vào CRM"); } catch { toast("Không copy được"); } return; }
+  const fl = ev.target.closest("[data-flag]");
+  if (fl) { await setFlag(r, fl.dataset.flag, !r[fl.dataset.flag]); renderTickets(); return; }
+  if (ev.target.closest("a") || ev.target.closest("[data-stop]")) return;
+  const id = card.dataset.tk; tkOpen.has(id) ? tkOpen.delete(id) : tkOpen.add(id);
+  renderTickets();
+});
+$("tkBody").addEventListener("change", async (ev) => {
+  const sel = ev.target.closest("select[data-status]"); if (!sel) return;
+  const card = sel.closest(".tki2"); const r = card && tkRows.find((x) => rkey(x) === card.dataset.tk); if (!r) return;
+  const status = sel.value;
+  try {
+    const res = await (await fetch("/ticket-flag", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ day: r.day, ticket_id: String(r.ticket_id), round: Number(r.round) || 1, status }) })).json();
+    if (!res.ok) throw 0;
+    r.status = status; r.kind = status;
+    toast(`#${r.store_id || r.ticket_id}: ${status}`);
+  } catch { toast("Không lưu được trạng thái"); }
+  renderTickets();
+});
+$("tkSearch").addEventListener("input", renderTickets);
+// sort / compact preferences
+try { $("tkSort").value = store.get("tkSort") || "recent"; $("tkCompact").checked = store.get("tkCompact") === "1"; } catch {}
+$("tkSort").addEventListener("change", () => { store.set("tkSort", $("tkSort").value); renderTickets(); });
+$("tkCompact").addEventListener("change", () => { store.set("tkCompact", $("tkCompact").checked ? "1" : ""); renderTickets(); });
+// + Thêm ticket tự làm
+$("adGo").addEventListener("click", async () => {
+  const ticket = $("adTicket").value.trim(); if (!ticket) return toast("Dán link hoặc số ticket");
+  $("adGo").disabled = true;
+  try {
+    const r = await paPost("/ticket-add", { ticket, note: $("adNote").value.trim(), new_round: $("adRound").checked });
+    if (!r.ok) throw new Error(r.error);
+    toast(`Đã thêm ${r.subject}${r.round > 1 ? " (lượt " + r.round + ")" : ""} vào sổ ${r.day}`);
+    $("adTicket").value = ""; $("adNote").value = ""; $("adRound").checked = false;
+    setDay(r.day);
+  } catch (e) { toast("Không thêm được: " + e.message); }
+  finally { $("adGo").disabled = false; }
+});
+// 📨 Gửi note hàng loạt: finished rows (xong / chờ AE) not replied yet
+$("bulkSend").addEventListener("click", async () => {
+  const list = tkShown.filter((r) => !r.replied && ["xong", "chờ AE"].includes(r.kind || "xong"));
+  if (!list.length) return toast("Không có ticket xong nào chưa gửi note");
+  if (!confirm(`Gửi Internal note lên CRM cho ${list.length} ticket?\n\n${list.map((r) => `${r.store_id || ""} #${r.ticket_id}: ${(r.reply || "Hi team / Đã update theo yêu cầu / Thanks").replace(/\n/g, " / ")}`).join("\n")}`)) return;
+  let ok = 0, dup = 0, fail = [];
+  for (const r of list) {
+    const res = await paPost("/crm-note", { day: r.day, ticket_id: String(r.ticket_id), round: Number(r.round) || 1, text: r.reply || "" });
+    if (res.ok) { res.duplicate ? dup++ : ok++; r.replied = true; } else fail.push(`${r.ticket_id}: ${res.error}`);
+  }
+  toast(`Đã gửi ${ok}${dup ? ` · ${dup} đã có sẵn` : ""}${fail.length ? ` · lỗi ${fail.length}` : ""}`);
+  if (fail.length) alert("Gửi lỗi:\n" + fail.join("\n"));
+  renderTickets();
+});
+$("tkDay").addEventListener("change", loadTickets);
+$("dPrev").addEventListener("click", () => setDay(shiftDay(curDay(), -1)));
+$("dNext").addEventListener("click", () => setDay(shiftDay(curDay(), 1)));
+$("dToday").addEventListener("click", () => setDay(usDay()));
+$("tkCopy").addEventListener("click", async () => {
+  try {
+    const tsv = await (await fetch(`/tickets.tsv?day=${curDay()}`, { cache: "no-store" })).text();
+    await navigator.clipboard.writeText(tsv);
+    toast(`Đã copy ${tsv ? tsv.split("\n").length : 0} dòng — bấm ô ID của dòng trống trong sheet rồi Ctrl+V`);
+  } catch { toast("Không copy được, dùng nút CSV"); }
+});
+
+// ================= CRM: tickets still open =================
+let crmData = null;
+async function loadCrm(force = false) {
+  try { crmData = await (await fetch(`/crm-open${force ? "?refresh=1" : ""}`, { cache: "no-store" })).json(); } catch { return; }
+  renderCrm();
+}
+function renderCrm() { bdRender(); }
+
+// ================= BẢNG TICKET: mọi ticket của mình ở một chỗ =================
+const bdOpen = new Set(), bdLast = {}, bdNarrow = matchMedia("(max-width:1000px)"); let bdPick = "", bdFilter = "all";
+const tv = new Map(); // ticket id -> { stamp, p, data }
+async function tvLoad(id) {
+  const x = (crmData?.items || []).find((i) => i.id === String(id)), stamp = x?.updated || "", hit = tv.get(String(id));
+  if (hit && hit.stamp === stamp) return hit.p;
+  const p = fetch("/ticket-view?id=" + id, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ ok: false, error: "Không đọc được ticket." }));
+  const row = { stamp, p, data: null }; tv.set(String(id), row); row.data = await p; if (!row.data.ok) setTimeout(() => tv.delete(String(id)), 20000); return row.data;
+}
+const tvImg = (u) => /^https:\/\/storage\.fastboy\.dev\//.test(u) ? "/auto/img?u=" + encodeURIComponent(u) : u;
+// Short by default: newest AE message cut to a few lines ("Xem hết" opens it), older messages folded.
+const tvMore = new Set();
+const tvLink = (s) => esc(s).replace(/https?:\/\/[^\s<)\]]+/g, (u) => `<a href="${u}" target="_blank" rel="noopener">${u.length > 60 ? u.slice(0, 57) + "…" : u}</a>`);
+const tvQuote = (m) => `<div class="quote"><small>${esc(m.from)}</small>${tvLink(m.text || "(chỉ có ảnh hoặc file)")}</div>`;
+const tvHtml = (v, key = "") => {
+  if (!v) return "Đang đọc ticket…";
+  if (!v.ok) return `<div class="pa-err">${esc(v.error)}</div>`;
+  const last = v.msgs.at(-1), old = v.msgs.slice(0, -1), text = last?.text || "", long = text.split("\n").length > 5 || text.length > 320;
+  return (v.answered ? '<p class="store" style="margin:0 0 6px">Bạn đã trả lời, AE chưa nhắn thêm. Yêu cầu ban đầu:</p>' : "")
+    + (last ? (long ? `<details class="askbox" data-more="${esc(key)}" ${tvMore.has(key) ? "open" : ""}><summary>${tvQuote(last)}<span class="more"></span></summary></details>` : tvQuote(last)) : "")
+    + (v.images.length ? `<div class="thumbs sm">${v.images.slice(0, 6).map((m) => `<a href="${esc(m.url)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(tvImg(m.url))}" alt="${esc(m.name)}"></a>`).join("")}${v.images.length > 6 ? `<span class="store">+${v.images.length - 6} ảnh</span>` : ""}</div>` : "")
+    + (v.files.length ? `<p style="margin:8px 0 0">File: ${v.files.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener">${esc(f.name)}</a>`).join(", ")}</p>` : "")
+    + (old.length ? `<details class="oldmsg" data-more="${esc(key)}:old" ${tvMore.has(key + ":old") ? "open" : ""}><summary class="store">Tin cũ hơn (${old.length})</summary>${old.map(tvQuote).join("")}</details>` : "");
+};
+const bdHide = new Set(JSON.parse(store.get("bdHide") || "[]"));
+function bdRows() {
+  const job = new Map(); for (const j of [...auJobsData].reverse()) job.set(j.ticket, j); // newest wins
+  const mine = (crmData?.items || []).filter((x) => x.mine), rows = [];
+  const status = (x, j) => {
+    if (j && ["queued", "running"].includes(j.state)) return "run";
+    if (x && x.worked_day && !x.updated_after_work) return "done";
+    const held = x && wt?.held?.[x.id];
+    if (j && ["human", "error", "cancelled"].includes(j.state)) return "need";
+    if (held) return "need";
+    return j?.state === "done" && !x?.updated_after_work ? "done" : "wait";
+  };
+  for (const x of mine) { const tr = toolRuns.get(x.id), j = tr?.state === "running" ? { id: "", state: "running", tool: true, log: tr.log, model: "0 token", by: TOOLS[tr.tool]?.[0] || "công cụ" } : job.get(x.id); rows.push({ id: x.id, sid: x.store_id, store: x.store, subject: x.subject, link: x.link, priority: x.priority, kind: j?.kind || x.kind, x, j, held: wt?.held?.[x.id], st: status(x, j) }); }
+  for (const j of job.values()) if (!mine.some((x) => x.id === j.ticket) && !bdHide.has(j.id) && ["queued", "running"].includes(j.state)) rows.push({ id: j.ticket, sid: (j.store.match(/#(\d+)/) || [])[1] || "", store: j.store, subject: j.subject, link: "https://crm.fastboy.dev/tickets/detail/" + j.ticket, kind: j.kind, j, st: "run", gone: true }); // closed / moved on CRM: off the board at once (the ledger keeps the record); only a run still going stays until it ends
+  return rows;
+}
+const STAGE = ["Nhận", "Đọc", "Sửa web", "Xem lại", "Xong"];
+const bdFail = (j) => j && ["human", "error", "cancelled"].includes(j.state);
+const bdKind = (r) => tv.get(r.id)?.data?.kind || r.kind;
+const bdWhy = (r) => bdFail(r.j) ? (r.j.error || "Đã dừng.") : r.held || "";
+const bdStage = (r) => { if (r.st === "done") return 4; if (!r.j || r.j.state === "queued") return 0; const l = r.j.log.join("\n"); return /web thật|Xem web|screenshot|check_popup/i.test(l) ? 3 : /build|upload|edit_file|push_files|Nén/i.test(l) ? 2 : 1; };
+const bdLabel = (r) => ({ need: "Cần bạn", run: r.j?.tool ? "Tool đang làm" : r.j?.state === "queued" ? "Chờ tới lượt" : "AI đang làm", wait: r.x?.updated_after_work ? "AE nhắn mới" : "Chưa làm", done: "Đã làm" }[r.st]);
+const bdTrack = (r) => { const s = bdStage(r); return `<span class="trk" aria-hidden="true">${STAGE.map((n, i) => `<span class="${r.st === "done" || i < s ? "past" : i === s ? "now " + r.st : ""}">${n}</span>`).join("")}</span>`; };
+const ZERO_KINDS = ["popup", "service", "info", "effect", "gallery", "mixed"]; // runner.mjs ZERO_TOKEN: rules read the AE's words, unsure -> Cần bạn
+function bdTool(r) { // the 0-token tool that fits this ticket
+  const k = bdKind(r), v = tv.get(r.id)?.data, text = (r.subject + " " + (v?.msgs || []).map((m) => m.text).join(" ")).toLowerCase();
+  return k === "gallery" ? "gal" : k === "popup" || k === "popup-remove" || k === "mixed" ? "popup" : k === "service" ? "svc" : k === "close" ? "site" : k === "effect" && /tuyết|snow/.test(text) ? "snow" : k === "info" ? (/gallery|up (thêm )?ảnh|thêm ảnh|add ảnh/.test(text) && v?.images?.length ? "gal" : "fix") : null;
+}
+function bdDetail(r) {
+  const j = r.j, live = r.st === "run", kind = bdKind(r), best = bdTool(r), led = tkRows.find((t) => String(t.ticket_id) === r.id), v = tv.get(r.id)?.data;
+  const btn = (a, t, cls = "", more = "") => `<button class="btn ${cls}" data-bd="${a}" data-v="${esc(a === "stop" || a === "hide" ? j.id : r.id)}" ${more}>${t}</button>`;
+  const open = !live && r.x && kind !== "account", rest = Object.keys(TOOLS).filter((k) => k !== best);
+  return `<section class="bdet" aria-label="Chi tiết id${esc(r.sid)}"><div><span class="sid1">id${esc(r.sid || "?")}</span> <b>${esc(stripSubject(r.subject))}</b> <span class="chip ${kind === "account" ? "err" : "idle"}">${esc(AU_KIND[kind] || kind)}</span><div class="store">${esc(r.store.replace(/\s*#\d+$/, ""))} · <a href="${esc(r.link)}" target="_blank" rel="noopener">mở ticket ${esc(r.id)} trên CRM</a></div></div>
+    ${r.st === "need" ? `<div class="l need" style="white-space:pre-line">${esc(bdWhy(r))}</div>` : ""}
+    ${kind === "account" ? '<div class="l need">Ticket account: tool và AI không đụng, bạn tự làm.</div>' : ""}
+    <div class="acts">${live && !j.tool ? btn("stop", "Dừng ticket này") : ""}${open && r.st === "need" && kind === "popup" && /không ghi ngày hết hạn/.test(bdWhy(r)) ? btn("setexp", "Nhập ngày hết hạn rồi làm", "primary") + btn("noexp", "Làm luôn, không đặt hạn") : ""}${open && r.st === "need" && kind === "popup" && /vừa được sửa/.test(bdWhy(r)) ? btn("force", "Đã xem web, vẫn làm", "primary") : ""}${open && best && r.st !== "done" ? btn("tool", kind === "popup-remove" ? "Chọn slide để gỡ" : TOOLS[best][0], "primary", `data-t="${best}"`) : ""}${open && kind === "service" && r.st !== "done" ? btn("menu", "Thay cả menu mới", "", 'title="AE gửi menu mới hoàn toàn: tool tự chọn project, lấy chữ AE và cho xem trước"') : ""}${!live && r.x && r.st !== "done" ? btn("fin", "Mình làm xong rồi") : ""}${led && !led.replied && r.st === "done" ? btn("note", "Báo AE là đã xong", "primary") : ""}${open && r.st !== "done" && kind !== "close" && auAgents.label ? btn("go", ZERO_KINDS.includes(kind) ? (j ? "Làm lại (0 token trước)" : "Làm luôn (0 token trước, khó mới nhờ AI)") : j ? "Cho AI làm lại" : "Để AI làm (tốn token)", ZERO_KINDS.includes(kind) ? "primary" : "") : ""}${open && r.st !== "done" && !auAgents.label && ZERO_KINDS.includes(kind) ? btn("go", j ? "Làm lại (0 token)" : "Làm luôn (0 token)", "primary") : ""}${r.gone && !live ? btn("hide", "Ẩn") : ""}</div>
+    ${r.x ? `<div><h3>AE nhờ gì</h3>${tvHtml(v, "bd" + r.id)}</div>` : ""}
+    ${r.st === "done" ? `<div><h3>Đã làm</h3><div class="quote">${esc((r.gone && bdFail(j) ? "Ticket không còn mở trên CRM (đã đóng hoặc chuyển người khác)." : "") || j?.result || (led?.work_done || []).filter((w) => !isFileLine(w)).at(-1) || `Đã ghi sổ ngày ${r.x?.worked_day || "?"}.`)}</div></div>` : ""}
+    ${live ? `<div><h3>Đang tới đâu</h3><div class="quote">${esc(j.log.slice(-6).join("\n") || "Đang bắt đầu…")}</div></div>` : ""}
+    ${open ? `<div><h3>${best && r.st !== "done" ? "Công cụ khác" : "Công cụ"}</h3><div class="acts">${(r.st === "done" ? Object.keys(TOOLS) : rest).map((k) => `<button class="pill" data-bd="tool" data-t="${k}" data-v="${esc(r.id)}">${TOOLS[k][0]}</button>`).join("")}<button class="pill" data-bd="hand" data-v="${esc(r.id)}" title="Dán vào Claude, Codex, Antigravity">Copy lệnh cho AI khác</button></div></div>` : ""}
+    ${j ? `<details data-log="${esc(j.id)}" ${bdOpen.has(j.id) ? "open" : ""}><summary class="store">Nhật ký AI (${j.log.length}) · ${esc(j.model || "")}${j.tokens ? ` · token vào ${j.tokens.input}${j.tokens.cached ? ` (+${j.tokens.cached} cache)` : ""}, ra ${j.tokens.output}` : ""} · ${esc(j.by || "")}</summary><pre>${esc(j.log.slice(-80).join("\n"))}</pre></details>` : ""}</section>`;
+}
+function bdPut(id, html) { if (bdLast[id] === html) return; bdLast[id] = html; const y = scrollY, f = document.activeElement, el = $(id), key = el.contains(f) ? f.dataset.p || f.dataset.fl : "", top = el.scrollTop; el.innerHTML = html; el.scrollTop = top; if (key) el.querySelector(`[data-p="${key}"],[data-fl="${key}"]`)?.focus({ preventScroll: true }); scrollTo(0, y); }
+function bdRender() {
+  if (!crmData) return;
+  const err = crmData.error, rows = err ? [] : bdRows().sort((a, b) => Number(b.id) - Number(a.id)), n = (s) => rows.filter((r) => r.st === s).length;
+  const need = n("need"), run = n("run"), wait = n("wait"), done = n("done");
+  const h = err ? "Chưa xem được ticket của bạn." : !rows.length ? "Không có ticket nào của bạn đang mở." : [wait ? `${wait} ticket chưa làm` : "", run ? `AI đang làm ${run}` : "", need ? `${need} việc cần bạn` : "", done ? `${done} đã làm` : ""].filter(Boolean).join(", ") + ".";
+  if ($("nowTxt").textContent !== h) $("nowTxt").textContent = h;
+  $("bdToggle").setAttribute("aria-checked", !!wt?.enabled);
+  $("bdInfo").textContent = wt?.enabled ? `Cứ ${wt.every_min} phút tự xem ticket mới${wt.last_check ? ", lần cuối " + usTime(wt.last_check) : ""}. ${wt.log?.[0]?.text || ""}` : auAgents.label ? "Đang tắt: bạn bấm làm từng ticket. Ticket mới tự hiện sau tối đa 2 phút." : "Bật Tự làm ticket: popup, giá dịch vụ AE gõ chữ, link booking / SĐT, tuyết tự làm luôn (0 token), chỗ không chắc thì hiện ở Cần bạn kèm lý do. Loại khác dùng công cụ bên dưới.";
+  bdPut("bdErr", err || wt?.last_error ? `<div class="card pa-err" style="margin-bottom:14px">${esc(err || wt.last_error)}</div>` : "");
+  const td = rows.filter((r) => r.st === "need"); $("bdTodo").hidden = !td.length;
+  bdPut("bdTodo", "<b>Việc cần bạn</b>" + td.map((r) => `<div class="i"><span><b>id${esc(r.sid)}</b> ${esc(stripSubject(r.subject))}: ${esc(bdWhy(r).split("\n")[0].slice(0, 160))}</span><button class="btn" data-p="${esc(r.id)}">Xem</button></div>`).join(""));
+  bdPut("bdFil", rows.length ? [["all", "Tất cả", rows.length], ["wait", "Chưa làm", wait], ["need", "Cần bạn", need], ["run", "AI đang làm", run], ["done", "Đã làm", done]].filter(([k, , c]) => k === "all" || c || k === bdFilter).map(([k, l, c]) => `<button data-fl="${k}" aria-pressed="${bdFilter === k}">${l}<b>${c}</b></button>`).join("") : "");
+  const show = rows.filter((r) => bdFilter === "all" || r.st === bdFilter);
+  if (!bdNarrow.matches && !show.some((r) => r.id === bdPick)) bdPick = (show.find((r) => r.st === "need") || show.find((r) => r.st === "wait") || show[0])?.id || "";
+  const p = show.find((r) => r.id === bdPick);
+  if (p?.x) { const t = tv.get(p.id); if (!t || t.stamp !== (p.x.updated || "")) tvLoad(p.id).then(bdRender); }
+  bdPut("board", show.map((r) => `<div><button class="bt" data-p="${esc(r.id)}" aria-expanded="${bdPick === r.id}"><span class="a"><span class="sid1">id${esc(r.sid || "?")}</span><b>${esc(stripSubject(r.subject))}</b>${["urgent", "high"].includes(r.priority) ? `<span class="chip err">${r.priority === "urgent" ? "gấp" : "ưu tiên"}</span>` : ""}</span><span class="store">${esc(r.store.replace(/\s*#\d+$/, ""))}</span><span class="l ${r.st}">${bdLabel(r)}${r.st === "run" && r.j.log.length ? ": " + esc(r.j.log.at(-1).slice(0, 90)) : ""}</span>${bdTrack(r)}</button>${bdNarrow.matches && bdPick === r.id ? bdDetail(r) : ""}</div>`).join("") || `<div class="empty">${err ? "Kết nối xong ticket sẽ hiện ở đây." : "Không có ticket nào ở mục này."}</div>`);
+  bdPut("bdSide", !bdNarrow.matches && p ? bdDetail(p) : "");
+}
+bdNarrow.addEventListener("change", bdRender);
+$("v-tickets").addEventListener("toggle", (ev) => { const id = ev.target.dataset?.log; if (id) ev.target.open ? bdOpen.add(id) : bdOpen.delete(id); }, true);
+document.addEventListener("toggle", (ev) => { const k = ev.target.dataset?.more; if (k) ev.target.open ? tvMore.add(k) : tvMore.delete(k); }, true);
+$("v-tickets").addEventListener("click", async (ev) => {
+  const f = ev.target.closest("[data-fl]"); if (f) { bdFilter = f.dataset.fl; return bdRender(); }
+  const p = ev.target.closest("[data-p]");
+  if (p && ev.target.closest("#bdTodo")) { // "Xem": open that ticket and bring it on screen
+    bdFilter = "all"; bdPick = p.dataset.p; bdRender(); $("bdSide").scrollTop = 0;
+    const row = document.querySelector(`#board [data-p="${CSS.escape(p.dataset.p)}"]`);
+    (bdNarrow.matches ? row : $("bdSide"))?.scrollIntoView({ block: "start" }); // instant: a re-render mid-animation would cancel a smooth scroll
+    return;
+  }
+  if (p) { bdPick = bdNarrow.matches && bdPick === p.dataset.p ? "" : p.dataset.p; $("bdSide").scrollTop = 0; return bdRender(); }
+  const b = ev.target.closest("[data-bd]"); if (!b) return; const v = b.dataset.v, x = (crmData?.items || []).find((i) => i.id === v), a = b.dataset.bd;
+  if (a === "tool") return openTool(b.dataset.t, v);
+  if (a === "menu") return openTool("svc", v, "menu");
+  if (a === "hide") { bdHide.add(v); store.set("bdHide", JSON.stringify([...bdHide].slice(-200))); return bdRender(); }
+  if (a === "stop") { if (confirm("Dừng ticket này? Phần đã build vẫn giữ trên web.")) { await fetch("/run/stop?id=" + v, { method: "POST" }); auLoadJobs(); } return; }
+  if (a === "hand") { const r = await paPost("/run/handoff", { id: x.id, subject: x.subject, store: x.store }); if (!r.ok) return toast(r.error); await navigator.clipboard.writeText(r.text); return toast("Đã copy, dán vào Claude, Codex hoặc Antigravity"); }
+  if (a === "fin") {
+    const note = prompt(`Ghi id${x.store_id} vào sổ là đã xong.\nNote cho sheet (vd popup, update service):`, { popup: "popup", service: "update service", close: "closed web", effect: "effect" }[tv.get(v)?.data?.kind || x.kind] || ""); if (note === null) return;
+    b.disabled = true; const r = await paPost("/ticket-add", { ticket: x.id, note: note.trim(), new_round: !!x.updated_after_work }); b.disabled = false;
+    if (!r.ok) return toast("Không ghi được: " + r.error); toast(`id${x.store_id} đã ghi sổ ${r.day}`); loadTickets(); return loadCrm(true);
+  }
+  if (a === "note") {
+    const r = tkRows.find((t) => String(t.ticket_id) === v), text = (r.reply || "").trim() || "Hi team,\nĐã update theo yêu cầu\nThanks";
+    if (!confirm(`Gửi Internal note lên CRM ticket ${v} (id${r.store_id})?\n\n${text}`)) return;
+    const s = await paPost("/crm-note", { day: r.day, ticket_id: v, round: Number(r.round) || 1, text }); if (!s.ok) return toast("Gửi lỗi: " + (s.error || ""));
+    r.replied = true; toast(s.duplicate ? "Note này đã có trên CRM" : "Đã gửi note"); renderTickets(); return bdRender();
+  }
+  if (a === "noexp") { // AE gave no end date and the person says none is needed: popup without an end date
+    if (!confirm(`id${x.store_id}: đưa poster lên popup KHÔNG đặt ngày hết hạn (hiện tới khi gỡ)? Chỗ khác không chắc thì tool vẫn dừng hỏi.`)) return;
+    const r = await paPost("/run/start", { tickets: [{ id: x.id, subject: x.subject, store: x.store, kind: "popup", no_exp: true }] }); toast(r.ok ? r.started[0]?.skipped || "Đã giao" : r.error); return auLoadJobs();
+  }
+  if (a === "setexp") { // the person read the end date on the poster
+    const s = prompt(`id${x.store_id}: ngày hết hạn popup (vd 01/01/2027 hoặc 2027-01-01). Áp cho poster AE không ghi ngày:`); if (s === null) return;
+    let m = s.trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/), d = m ? [m[1], m[2], m[3]] : (m = s.trim().match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/)) ? [m[3], m[1], m[2]] : null;
+    if (!d || +d[1] < 1 || +d[1] > 12 || +d[2] < 1 || +d[2] > 31) return toast("Ngày không hợp lệ, gõ kiểu 01/01/2027");
+    const exp = `${d[0]}-${String(d[1]).padStart(2, "0")}-${String(d[2]).padStart(2, "0")}`;
+    if (exp < new Date().toISOString().slice(0, 10)) return toast("Ngày này đã qua");
+    const r = await paPost("/run/start", { tickets: [{ id: x.id, subject: x.subject, store: x.store, kind: "popup", exp }] }); toast(r.ok ? r.started[0]?.skipped || `Đã giao, hết hạn ${exp}` : r.error); return auLoadJobs();
+  }
+  if (a === "force") { // the popup was edited minutes ago; the person looked at the site and says go on
+    if (!confirm(`id${x.store_id}: popup tiệm này vừa có người sửa. Bạn đã xem web và chắc chưa có poster của ticket này?`)) return;
+    const r = await paPost("/run/start", { tickets: [{ id: x.id, subject: x.subject, store: x.store, kind: "popup", force: true }] }); toast(r.ok ? r.started[0]?.skipped || "Đã giao" : r.error); return auLoadJobs();
+  }
+  const kind = tv.get(x.id)?.data?.kind || x.kind, zero = ZERO_KINDS.includes(kind); // kind read from the ticket text, not only the subject ("Website Support")
+  if (a !== "go" || !confirm(zero ? `Tool tự làm ${AU_KIND[kind] || kind} id${x.store_id} (ticket ${x.id}) lên web thật? 0 token trước${auAgents.label ? ", khó mới nhờ AI" : ""}. Không chắc chỗ nào thì tool dừng lại hỏi bạn.` : `Cho AI tự làm id${x.store_id} (ticket ${x.id}) lên web thật?`)) return;
+  const r = await paPost("/run/start", { tickets: [{ id: x.id, subject: x.subject, store: x.store, kind }] }); toast(r.ok ? r.started[0]?.skipped || "Đã giao" : r.error); auLoadJobs();
+});
+$("bdToggle").addEventListener("click", () => $("wtGo").click());
+$("bdNow").addEventListener("click", async () => { $("bdNow").disabled = true; if (wt?.enabled) await paPost("/watch/now", {}); await loadCrm(true); await wtLoad(); await auLoadJobs(); $("bdNow").disabled = false; });
+$("toolX").addEventListener("click", closeTool);
+document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && !$("tool").hidden) closeTool(); });
+
+// ================= POPUP NHANH =================
+let paPlanData = null, paTimer = null;
+const paFile = (u) => decodeURIComponent(String(u || "").split("?")[0].split("/").pop());
+const paPost = async (url, body) => (await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+$("paTicket").addEventListener("keydown", (e) => { if (e.key === "Enter") $("paPlan").click(); });
+$("paPlan").addEventListener("click", async () => {
+  const t = $("paTicket").value.trim(); if (!t) return;
+  clearInterval(paTimer);
+  $("paOut").innerHTML = `<div class="empty">Đang đọc ticket và project...</div>`;
+  $("paPlan").disabled = true;
+  try {
+    const r = await paPost("/auto/plan", { ticket: t });
+    if (!r.ok) throw new Error(r.error);
+    paPlanData = r.plan; paRender();
+  } catch (e) { $("paOut").innerHTML = `<div class="card pa-err">❌ ${esc(e.message)}</div>`; }
+  finally { $("paPlan").disabled = false; }
+});
+
+const PA_TZ = ["America/New_York", "America/Detroit", "America/Indiana/Indianapolis", "America/Chicago", "America/Denver", "America/Boise", "America/Phoenix", "America/Los_Angeles", "America/Anchorage", "Pacific/Honolulu", "America/Toronto", "America/Winnipeg", "America/Regina", "America/Edmonton", "America/Vancouver", "America/Halifax"];
+const PA_SRC = { ae_note: "AE ghi", poster: "in trên poster", none: "không thấy ngày" };
+function paRender() {
+  const p = paPlanData, ai = p.ai || {};
+  const byIdx = new Map((ai.posters || []).map((x) => [x.index, x]));
+  const posters = p.images.map((im, i) => {
+    const a = byIdx.get(i + 1) || {};
+    return { ...im, include: a.include ?? !(im.type === "image/*" && p.images.some((x) => x.type !== "image/*")), /* pictures pasted in the text are usually screenshots */ order: a.order ?? i + 1, exp: a.exp_date || "", src: a.exp_source || "none", start: a.start_date || "", alt: a.alt || "", note: a.note || "" };
+  });
+  paPlanData.posters = posters;
+  const slides = (p.popup?.blocks || []).flatMap((b) => b.slides.map((s) => ({ ...s, block: b.name })));
+  // No poster but slides on the site: the ticket may only ask to take popups down.
+  const blockers = p.warnings.filter((w) => /⛔|kiểu cũ|Không tìm thấy project/.test(w) || (/Không thấy ảnh/.test(w) && !slides.length));
+  const round = p.current_round.length
+    ? p.current_round.map((m) => `<div><b>${esc(m.from)}</b> <span class="store">${esc(m.at.slice(0, 16).replace("T", " "))} UTC</span><br>${esc(m.text)}</div>`).join("")
+    : `<div><b>Nội dung ticket</b><br>${esc(p.ticket.description.slice(0, 600))}</div>`;
+  const plug = p.plugin?.installed ? esc(p.plugin.version) + (p.plugin.can_upgrade ? " (sẽ nâng)" : " (mới nhất)") : "chưa cài (sẽ cài)";
+  $("paOut").innerHTML = `
+    <div class="card pa-card">
+      <div class="pa-head"><b>${esc(p.ticket.subject)}</b> <a href="${esc(p.ticket.link)}" target="_blank" rel="noopener">#${esc(p.ticket.id)}</a>
+        <div class="store">${esc(p.ticket.store || "")} · ${esc(p.ticket.sender || "")} · hôm nay ở tiệm: ${esc(p.store_today)}</div></div>
+      <div class="pa-note">${round}</div>
+      ${p.project ? `<div class="kv"><span>Project <b>${esc(p.project.id)}</b> ${esc(p.project.name || "")} (${esc(p.project.template || "")})</span><span>Kiểm tra trên <b>${esc(p.project.check_url)}</b></span><span>Announcement: <b>${plug}</b></span></div>` : ""}
+      ${p.warnings.length ? `<ul class="pa-warn">${p.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
+      ${ai.none ? `<div class="pa-q">Không dùng AI. Nhập ngày hết hạn theo thứ tự: <b>AE ghi</b>, rồi <b>ngày in trên poster</b>, không có thì để trống.</div>` : ""}
+      ${ai.error ? `<div class="pa-err">AI: ${esc(ai.error)} Tự nhập ngày hết hạn bên dưới.</div>` : ""}
+      ${ai.questions?.length ? `<div class="pa-q"><b>❓ AI cần bạn xác nhận</b><ul>${ai.questions.map((q) => `<li>${esc(q)}</li>`).join("")}</ul></div>` : ""}
+      ${ai.remove_old?.length ? `<div class="pa-q"><b>AE nhờ gỡ popup cũ:</b> ${ai.remove_old.map(esc).join("; ")}. Chọn "xóa" ở bảng slide hiện có.</div>` : ""}
+      ${ai.usage ? `<div class="store">AI ${esc(ai.usage.model)}: ${ai.usage.input ?? "?"} token vào / ${ai.usage.output ?? "?"} token ra</div>` : ""}
+    </div>
+    <h2>Poster sẽ thêm (lên đầu popup)</h2>
+    <div class="pa-grid">${posters.map((x, i) => `
+      <div class="card pa-poster" data-i="${i}">
+        <img src="/auto/img?u=${encodeURIComponent(x.url)}" alt="" data-dim="${i}">
+        <div class="store" id="paDim${i}">${esc(x.name)}</div>
+        <label><input type="checkbox" data-f="include" ${x.include ? "checked" : ""}> Thêm vào popup</label>
+        <label>Thứ tự <input type="number" min="1" data-f="order" value="${x.order}" style="width:60px"></label>
+        <label>Hết hạn (ngày cuối hiện) <input type="date" data-f="exp" value="${esc(x.exp)}"> <span class="store">${esc(PA_SRC[x.src] || "")}</span></label>
+        <label>Bắt đầu (trống = ngay) <input type="date" data-f="start" value="${esc(x.start)}"></label>
+        <label>Alt <input type="text" data-f="alt" value="${esc(x.alt)}"></label>
+        ${x.note ? `<div class="pa-q">${esc(x.note)}</div>` : ""}
+        <div class="store">${esc(x.from)}</div>
+      </div>`).join("") || `<div class="empty">Không có ảnh. Nếu AE nhờ gỡ popup: chọn "xóa" ở bảng dưới.</div>`}</div>
+    <h2>Slide đang có trong popup</h2>
+    <div class="card">${slides.length ? `<table class="pa-tbl"><tr><th>Ảnh</th><th>Block</th><th>Trạng thái</th><th>Hạn</th><th>Làm gì</th></tr>${slides.map((s) => `
+      <tr><td><a href="${esc(s.image)}" target="_blank" rel="noopener">${esc(paFile(s.image))}</a>${s.image_alt ? `<div class="store">${esc(s.image_alt)}</div>` : ""}</td><td>${esc(s.block)}</td>
+      <td><span class="chip ${s.status === "hết hạn" ? "err" : s.status === "còn hạn" ? "ok" : "idle"}">${esc(s.status)}</span></td>
+      <td class="store">${esc(s.time_end ? s.time_end.slice(0, 16).replace("T", " ") + " UTC" : "-")}</td>
+      <td>${s.status === "hết hạn" ? "xóa (hết hạn)" : `<select data-rm="${esc(s.image)}"><option value="">giữ</option><option value="1">xóa (AE yêu cầu)</option></select>`}</td></tr>`).join("")}</table>` : `<div class="empty">Chưa có popup, sẽ tạo block mới.</div>`}</div>
+    <div class="toolbar">
+      <label>Múi giờ tiệm <input list="paTzList" id="paTz" value="${esc(p.tz?.suggested || p.tz?.current || "")}" style="min-width:230px"></label>
+      <datalist id="paTzList">${PA_TZ.map((z) => `<option value="${z}">`).join("")}</datalist>
+      <span class="store">${p.tz ? `đang là ${esc(p.tz.current || "trống")}${p.tz.from ? ` · địa chỉ ${esc(p.tz.from)}` : ""}${p.tz.change ? " → sẽ đổi" : ""}` : ""}</span>
+      <span class="grow"></span>
+      <button class="btn primary" id="paRun" ${blockers.length || !p.project ? "disabled" : ""}>Đưa popup lên web</button>
+    </div>
+    <div id="paJob"></div>`;
+  document.querySelectorAll("[data-dim]").forEach((img) => img.addEventListener("load", () => {
+    const i = img.dataset.dim, r = img.naturalHeight / img.naturalWidth;
+    $("paDim" + i).innerHTML = `${esc(posters[i].name)} · ${img.naturalWidth}x${img.naturalHeight}${r > 4 / 3 + 0.01 ? ` <span class="chip err">dài hơn 3:4, sẽ bị cắt trên laptop - nên báo AE cắt lại</span>` : ""}`;
+  }));
+  $("paRun").addEventListener("click", paRun);
+}
+
+// Compress in the browser: longest side <= 1254px, JPEG, under ~500 KB.
+async function paCompress(url, direct = false) {
+  const img = new Image();
+  img.src = direct ? url : "/auto/img?u=" + encodeURIComponent(url);
+  await img.decode();
+  const scale = Math.min(1, 1254 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.naturalWidth * scale); c.height = Math.round(img.naturalHeight * scale);
+  const g = c.getContext("2d");
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+  let q = 0.86, blob;
+  do { blob = await new Promise((res) => c.toBlob(res, "image/jpeg", q)); q -= 0.08; } while (blob.size > 500 * 1024 && q > 0.4);
+  const b64 = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.readAsDataURL(blob); });
+  return { data: b64, kb: Math.round(blob.size / 1024), w: c.width, h: c.height };
+}
+async function paRun() {
+  const p = paPlanData;
+  const chosen = [...document.querySelectorAll(".pa-poster")].map((card) => {
+    const i = Number(card.dataset.i), f = (k) => card.querySelector(`[data-f="${k}"]`);
+    return { ...p.posters[i], include: f("include").checked, order: Number(f("order").value) || 99, exp: f("exp").value, start: f("start").value, alt: f("alt").value.trim() };
+  }).filter((x) => x.include).sort((a, b) => a.order - b.order);
+  const tz = $("paTz").value.trim();
+  if (!tz) return toast("Chọn múi giờ tiệm");
+  const remove = [...document.querySelectorAll("[data-rm]")].filter((s) => s.value === "1").map((s) => s.dataset.rm);
+  if (!chosen.length && !remove.length) return toast("Chưa chọn poster để thêm hay slide để gỡ");
+  const sum = chosen.length ? chosen.map((x, i) => `${i + 1}. ${x.alt || x.name}: ${x.exp ? "hết hạn " + x.exp : "không thời hạn"}`).join("\n") : "Không thêm poster mới, chỉ gỡ.";
+  if (!confirm(`Làm popup cho project ${p.project.id}?\n\n${sum}\n\nMúi giờ: ${tz}${remove.length ? `\nBỏ ${remove.length} slide theo yêu cầu AE` : ""}\nSlide hết hạn sẽ bị xóa. Build xong sẽ kiểm tra trên ${p.project.check_url}`)) return;
+  $("paRun").disabled = true;
+  $("paJob").innerHTML = `<div class="card"><pre id="paLog">Nén ảnh...</pre></div>`;
+  try {
+    const out = [];
+    for (const x of chosen) {
+      const c = await paCompress(x.url);
+      $("paLog").textContent += `\n${x.name}: ${c.w}x${c.h}, ${c.kb} KB`;
+      out.push({ data: c.data, name: x.name, alt: x.alt, exp_date: x.exp || null, start_date: x.start || null });
+    }
+    const r = await paPost("/auto/run", { ticket_id: p.ticket.id, project_id: p.project.id, tz, posters: out, remove_images: remove, force: true }); // the person saw the plan and its warnings
+    if (!r.ok) throw new Error(r.error);
+    paPoll(r.job);
+  } catch (e) { $("paLog").textContent += `\n❌ ${e.message}`; $("paRun").disabled = false; }
+}
+function paPoll(id) {
+  clearInterval(paTimer);
+  const ticket = paPlanData?.ticket?.id || ""; curTool.t = "popup"; toolTrack(ticket, null); $("paJob").scrollIntoView({ block: "start" });
+  paTimer = setInterval(async () => {
+    let j; try { j = await (await fetch("/auto/job?id=" + id, { cache: "no-store" })).json(); } catch { return; }
+    $("paLog").textContent = j.log.join("\n"); toolTrack(ticket, j);
+    if (j.state === "running") return;
+    clearInterval(paTimer); loadTickets(); loadCrm(true);
+    if (j.state === "error") { $("paLog").textContent += `\n\n❌ ${j.error}`; $("paRun").disabled = false; return; }
+    const c = j.result.check;
+    $("paJob").insertAdjacentHTML("beforeend", `<div class="card pa-card ${c.ok ? "pa-ok" : "pa-err"}">
+      <b>${c.ok ? "✅ Xong, popup hiện đúng trên web" : "⚠ Đã build nhưng kiểm tra web chưa khớp"}</b>
+      <div class="store">${esc(c.url)} · build ${esc(j.result.build.log_id)} · mong đợi: ${c.expected.map(esc).join(" → ")} · thấy: ${c.seen.map(esc).join(" → ") || "không thấy popup"}</div>
+      <div class="pa-shots">${(c.shots || []).map((s) => `<figure><img src="data:image/jpeg;base64,${s.data}"><figcaption>${esc(s.name)}</figcaption></figure>`).join("")}</div>
+    </div>`);
+    tkDirty = true;
+  }, 2500);
+}
+
+// ================= HEALTH (CRM / Newzen) =================
+async function loadHealth() {
+  let h; try { h = await (await fetch("/health", { cache: "no-store" })).json(); } catch { return; }
+  const c = h.crm || {}, n = h.newzen || {};
+  const left = c.minutes_left;
+  const crmTxt = !c.ok ? (/hết hạn|expired|401/i.test(c.error || "") ? "CRM hết hạn" : "CRM lỗi") : left != null && left < 0 && !c.can_refresh ? "CRM hết hạn" : `CRM ✓${left != null && !c.can_refresh ? ` (${left} phút)` : ""}`;
+  const bridge = c.bridge_at && Date.now() - Date.parse(c.bridge_at) < 35 * 60000; // the extension keeps renewing it
+  const crmCls = !c.ok ? "err" : left != null && !c.can_refresh && !bridge && left < 10 ? "run" : "ok";
+  const nzTxt = n.ok ? "Newzen ✓" : "Newzen lỗi";
+  $("health").innerHTML =
+    `<span class="chip ${crmCls}" title="${esc(c.ok ? `${c.user || ""} · phiên hết hạn ${c.expires || "?"}${c.can_refresh || bridge ? " · tự làm mới qua Chrome" : " · KHÔNG tự làm mới"}` : c.error || "")}">${esc(crmTxt)}</span>` +
+    `<span class="chip ${n.ok ? "ok" : "err"}" title="${esc(n.ok ? `phản hồi ${n.ms} ms` : n.error || "")}">${esc(nzTxt)}</span>` +
+    (viState ? `<span class="chip ${viState.installed ? "ok" : "idle"}" title="${viState.installed ? "Tool tự xem ảnh AE gửi (nail / tiệm / poster), 0 token" : "Chưa cài: ticket có ảnh dừng ở Cần bạn. Cài ở tab Cài đặt."}">${viState.installed ? "Nhận diện ảnh ✓" : "Nhận diện ảnh: chưa cài"}</span>` : "") +
+    (!c.ok ? `<button class="btn" id="crmRelogin">Kết nối lại CRM</button>` : "") + (n.ok ? "" : `<button class="btn" id="nzRelogin">Đăng nhập Newzen</button>`);
+  $("startBox").hidden = !!(c.ok && n.ok);
+  if (!$("startBox").hidden) $("startBox").innerHTML = `<b style="font-size:20px">Bắt đầu: kết nối 2 chỗ này</b>
+    <div class="i"><span class="chip ${n.ok ? "ok" : "err"}">${n.ok ? "xong" : "chưa"}</span><div><b>Newzen</b><div class="store">Để sửa web. Bấm nút rồi dán token vào trang vừa mở, token chỉ lưu trên máy này.</div></div>${n.ok ? "" : '<button class="btn primary" data-st="/newzen-login">Kết nối Newzen</button>'}</div>
+    <div class="i"><span class="chip ${c.ok ? "ok" : "err"}">${c.ok ? "xong" : "chưa"}</span><div><b>CRM</b><div class="store">Để thấy ticket của bạn. Có tiện ích Newzen CRM bridge trên Chrome thì chỉ cần mở CRM và đăng nhập.</div></div>${c.ok ? "" : '<button class="btn primary" data-st="/crm-login">Kết nối CRM</button>'}</div>
+    <div class="i"><span class="chip idle">tùy chọn</span><div><b>AI</b><div class="store">Không có vẫn dùng đủ các công cụ không tốn token. Thêm ở tab Cài đặt.</div></div></div>
+    <div><button class="btn" data-st="check">Kiểm tra lại</button></div>`;
+  document.getElementById("nzRelogin")?.addEventListener("click", async () => { await fetch("/newzen-login", { method: "POST" }); toast("Đã mở trang dán token Newzen"); });
+  const b = document.getElementById("crmRelogin");
+  if (b) b.addEventListener("click", async () => { await fetch("/crm-login", { method: "POST" }); toast("Đã mở trang hướng dẫn kết nối CRM"); });
+}
+$("startBox").addEventListener("click", async (ev) => { const b = ev.target.closest("[data-st]"); if (!b) return; if (b.dataset.st === "check") { b.disabled = true; await loadHealth(); b.disabled = false; return loadCrm(true); } await fetch(b.dataset.st, { method: "POST" }); toast("Đã mở trang kết nối, làm xong bấm Kiểm tra lại"); });
+loadHealth();
+setInterval(loadHealth, 120000);
+
+// ================= NHẬN DIỆN ẢNH (optional add-on) =================
+let viState = null, viJob = null;
+async function loadVision() {
+  try { viState = await (await fetch("/vision", { cache: "no-store" })).json(); } catch { return; }
+  const busy = viJob && viJob.state === "running";
+  $("viSt").className = "chip " + (busy ? "run" : viState.installed ? "ok" : "idle");
+  $("viSt").textContent = busy ? "đang cài…" : viState.installed ? (viState.models ? "đã cài" : "đã cài, chưa tải model") : "chưa cài";
+  $("viGo").hidden = busy || (viState.installed && viState.models);
+  $("viGo").textContent = viState.installed ? "Tải model" : "Cài bộ nhận diện ảnh";
+  loadHealth();
+}
+$("viGo").addEventListener("click", async () => {
+  if (!confirm("Cài bộ nhận diện ảnh? Tải khoảng 450 MB từ npm và Hugging Face, vài phút. Monitor vẫn dùng bình thường trong lúc cài.")) return;
+  const r = await (await fetch("/vision/install", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+  if (!r.ok) return toast(r.error || "Không cài được");
+  viJob = { state: "running", log: [] }; loadVision();
+  const poll = async () => {
+    try { viJob = await (await fetch("/vision/job?id=" + r.job, { cache: "no-store" })).json(); } catch {}
+    $("viLog").textContent = (viJob.log || []).join("\n");
+    if (viJob.state === "running") return setTimeout(poll, 2000);
+    toast(viJob.state === "done" ? "Đã cài bộ nhận diện ảnh" : "Cài lỗi: " + (viJob.error || "?"));
+    loadVision();
+  };
+  poll();
+});
+loadVision();
+
+// ================= TỰ LÀM TICKET =================
+const AU_KIND = { popup: "📢 Popup", "popup-remove": "📢 Gỡ popup", gallery: "🖼 Gallery", mixed: "📢🖼 Popup + ảnh tiệm", service: "💲 Dịch vụ/giá", info: "🔗 Thông tin", design: "🎨 Design", effect: "❄ Effect", other: "📝 Khác", account: "⛔ Account", close: "Đóng web" };
+const AU_STATE = { queued: ["idle", "chờ"], running: ["run", "đang làm"], done: ["ok", "xong"], human: ["err", "cần bạn xem"], error: ["err", "lỗi/dừng"], cancelled: ["idle", "đã hủy"] };
+let auAgents = {}, auJobsData = [], auTimer = null;
+const auJobsSeen = new Map();
+async function auLoadAgents(fresh = false) {
+  try { auAgents = await (await fetch("/run/agents" + (fresh ? "?fresh=1" : ""), { cache: "no-store" })).json(); } catch { return; }
+  for (const r of document.querySelectorAll('input[name="auAgent"]')) r.checked = r.value === (auAgents.pick || "auto");
+  bdRender();
+  $("auAgentSt").textContent = `${auAgents.label ? "đang dùng " + auAgents.label : "CHƯA có AI"} · Claude Code: ${auAgents.claude} · API key: ${auAgents.key}`;
+}
+for (const r of document.querySelectorAll('input[name="auAgent"]')) r.addEventListener("change", async () => { await paPost("/run/engine", { engine: r.value }); auLoadAgents(); });
+$("auCheck").addEventListener("click", () => auLoadAgents(true));
+async function auLoadJobs() {
+  try { auJobsData = await (await fetch("/run/jobs", { cache: "no-store" })).json(); } catch { return; }
+  for (const j of auJobsData) { // tell the person once when a ticket ends
+    const was = auJobsSeen.get(j.id); auJobsSeen.set(j.id, j.state);
+    if (was && was !== j.state && ["done", "human", "error"].includes(j.state)) {
+      const id = (j.store.match(/#(\d+)/) || [])[1] || "?", t = `id${id}: ${j.state === "done" ? "làm xong" : j.state === "human" ? "cần bạn xem" : "bị lỗi"}`;
+      toast(t); beep(); try { if (Notification.permission === "granted") new Notification(t, { body: (j.result || j.error || "").slice(0, 180) }); } catch {}
+    }
+  }
+  const live = auJobsData.filter((j) => ["queued", "running"].includes(j.state)).length;
+  bdRender();
+  clearTimeout(auTimer);
+  if (live) auTimer = setTimeout(auLoadJobs, 3000);
+  else if (auJobsData.some((j) => j.state === "done")) tkDirty = true;
+}
+// ================= AI =================
+let aiData = null;
+async function aiLoad() { try { aiData = await (await fetch("/ai", { cache: "no-store" })).json(); } catch { return; } if (aiData.provider && !$("aiProv").dataset.t) $("aiProv").value = aiData.provider; aiShow(); }
+function aiShow() {
+  const v = aiData.providers[$("aiProv").value];
+  $("aiSt").textContent = aiData.provider ? `đang dùng ${aiData.providers[aiData.provider].label} ${aiData.providers[aiData.provider].tail}` : "chưa có key, đang chạy 0 token";
+  $("aiKey").placeholder = v.set ? `đã lưu ${v.tail}, dán key mới để thay` : v.hint;
+  $("aiRead").value = v.read; $("aiAgent").value = v.agent; $("aiModels").innerHTML = "";
+}
+$("aiProv").addEventListener("change", () => { $("aiProv").dataset.t = "1"; aiShow(); });
+async function aiModels() {
+  const r = await (await fetch("/ai/models?p=" + $("aiProv").value)).json();
+  if (!r.ok) return toast(r.error);
+  $("aiModels").innerHTML = r.models.map((m) => `<option value="${esc(m)}">`).join("");
+  toast(`Key này có ${r.models.length} model, bấm vào ô model để chọn`);
+}
+$("aiList").addEventListener("click", aiModels);
+async function aiPost(b) { const r = await paPost("/ai", { provider: $("aiProv").value, ...b }); if (!r.ok) return toast(r.error || "Không lưu được"); $("aiKey").value = ""; aiData = r; aiShow(); return true; }
+$("aiSave").addEventListener("click", async () => { if (await aiPost({ key: $("aiKey").value.trim(), read: $("aiRead").value.trim(), agent: $("aiAgent").value.trim() })) { if ($("aiRead").value && $("aiAgent").value) toast("Đã lưu"); else aiModels(); } });
+$("aiDel").addEventListener("click", () => { if (confirm("Xóa key này khỏi máy?")) aiPost({ remove: true }); });
+
+// ================= TỰ CANH =================
+let wt = null;
+let wtLastLog = "";
+async function wtLoad() {
+  try { wt = await (await fetch("/watch", { cache: "no-store" })).json(); } catch { return; }
+  const top = wt.log?.[0]?.at || ""; // the watcher just started (or held) a ticket: show it on the board now, not at the next poll
+  if (top !== wtLastLog) { const first = !wtLastLog; wtLastLog = top; if (!first) auLoadJobs(); }
+  wtShow();
+}
+function wtShow() {
+  bdRender();
+  $("wtSt").textContent = wt.enabled ? "đang bật" : "đang tắt"; $("wtSt").className = "chip " + (wt.enabled ? "ok" : "idle");
+  $("wtGo").textContent = wt.enabled ? "Tắt" : "Bật"; $("wtTest").disabled = wt.enabled;
+  if (document.activeElement !== $("wtMin")) $("wtMin").value = wt.every_min;
+  for (const c of document.querySelectorAll("[data-wt]")) c.checked = wt.kinds.includes(c.dataset.wt);
+  $("wtLog").textContent = [wt.last_error ? "⚠ " + wt.last_error : "", wt.last_check ? "Xem lần cuối " + usTimeSec(wt.last_check) : "", ...wt.log.slice(0, 8).map((x) => usTime(x.at) + " " + x.text)].filter(Boolean).join("\n");
+}
+const wtSet = async (b) => {
+  const r = await paPost("/watch", b); if (!r.ok) return toast(r.error || "Không lưu được");
+  wt = r; wtShow();
+  if (b.enabled) for (const ms of [2000, 5000, 10000, 20000]) setTimeout(() => { wtLoad(); auLoadJobs(); }, ms); // the first check runs right after switching on
+};
+$("wtMin").addEventListener("change", () => wtSet({ every_min: Number($("wtMin").value) }));
+for (const c of document.querySelectorAll("[data-wt]")) c.addEventListener("change", () => wtSet({ kinds: [...document.querySelectorAll("[data-wt]:checked")].map((x) => x.dataset.wt) }));
+$("wtGo").addEventListener("click", () => {
+  const willDo = bdRows().filter((r) => r.st === "wait" && (auAgents.label || ZERO_KINDS.includes(bdKind(r))));
+  if (!wt.enabled && !confirm(`Bật tự làm? ${auAgents.label ? "" : "Không có AI nên chỉ tự làm popup, giá dịch vụ AE gõ chữ, link booking / SĐT, tuyết (0 token). "}Các ticket này sẽ được làm và build lên web thật ngay:\n\n${willDo.map((r) => "• id" + r.sid + " " + stripSubject(r.subject)).join("\n") || "(chưa có ticket nào chờ)"}`)) return;
+  wtSet({ enabled: !wt.enabled });
+});
+$("wtTest").addEventListener("click", async () => {
+  $("wtTest").disabled = true; const r = await paPost("/watch/preview", {}); $("wtTest").disabled = false;
+  $("wtLog").textContent = !r.ok ? "⚠ " + (r.error || "Không xem được") : r.items.length ? "Nếu bật bây giờ:\n" + r.items.map((x) => `• ${x.name} ${AU_KIND[x.kind] || x.kind}: ${x.would}`).join("\n") : "Không có ticket nào đang chờ bạn.";
+});
+// every 5 s while "Tự làm ticket" is on (a started ticket moves to Đang làm at once), else every 15 s
+let auTick = 0;
+setInterval(() => { auTick++; if (document.hidden || (!wt?.enabled && auTick % 3)) return; wtLoad(); if (!auJobsData.some((j) => ["queued", "running"].includes(j.state))) auLoadJobs(); }, 5000); wtLoad(); auLoadJobs();
+
+// ================= chung: tìm project, theo dõi build =================
+function projFind(pre) {
+  $(pre + "Find").addEventListener("click", async () => {
+    const r = await (await fetch("/fix/projects?q=" + encodeURIComponent($(pre + "Store").value.trim()))).json();
+    if (!r.ok) return toast(r.error);
+    $(pre + "Project").innerHTML = r.items.length ? r.items.map((x) => `<option value="${esc(x.id)}">${esc(x.id)} · ${esc(x.domain || x.code || "")} · org ${esc(x.org)}</option>`).join("") : '<option value="">Không thấy project</option>';
+  });
+  $(pre + "Store").addEventListener("keydown", (e) => { if (e.key === "Enter") $(pre + "Find").click(); });
+}
+projFind("sv"); projFind("ga"); projFind("st"); projFind("sn");
+const PICK = { pa: ["paTicket", null, async () => $("paPlan").click()], sv: ["svTicket", "sv", () => $("svLoad").click()], ga: ["gaTicket", "ga", () => { $("gaLoad").click(); $("gaFromTicket").click(); }], fx: [null, "fx", () => $("fxOld").focus()], st: ["stTicket", "st", () => $("stLoad").click()], sn: ["snTicket", "sn", () => $("snLoad").click()] };
+$("snLoad").addEventListener("click", async () => {
+  const project_id = $("snProject").value; if (!project_id) return toast("Chọn project trước");
+  $("snJob").innerHTML = ""; $("snOut").innerHTML = '<div class="empty">Đang xem web...</div>';
+  const r = await paPost("/snow/info", { project_id }); if (!r.ok) { $("snOut").innerHTML = `<div class="card pa-err">${esc(r.error)}</div>`; return; }
+  const state = { none: "Chưa có tuyết.", tool: "Đang có tuyết do tool thêm.", hand: "Đang có tuyết (thêm tay từ trước).", "no-layout": "Project không có layouts/default.vue, tool không làm được." }[r.snow];
+  const fx = r.newzen_effect == null ? "<div>⚠ Không kiểm tra được plugin Newzen Effect, mở CMS xem.</div>" : r.newzen_effect.length ? `<div class="pa-err" style="margin:6px 0">⚠ Plugin Newzen Effect đang chạy: ${esc(r.newzen_effect.join(", "))}. Nếu ticket bảo bỏ effect cũ: CMS → Manage Plugin → Newzen Effect → Event Manager, tắt sự kiện (không xóa).</div>` : "<div>Plugin Newzen Effect: không có sự kiện nào đang chạy.</div>";
+  const other = r.other_effects.length ? `<div style="margin-top:6px">Có thể còn hiệu ứng tự viết trong code (lá, tim, hoa...). Nếu ticket bảo bỏ thì giao AI hoặc làm tay:</div><pre>${esc(r.other_effects.join("\n"))}</pre>` : "";
+  const btn = r.can_add ? '<button class="btn primary" id="snGo" data-on="1">Thêm tuyết</button>' : r.snow === "tool" ? '<button class="btn" id="snGo" data-on="0">Gỡ tuyết</button>' : r.snow === "none" ? "<div>layouts/default.vue không theo khuôn thường, tool không chèn được. Giao AI hoặc làm tay.</div>" : "";
+  $("snOut").innerHTML = `<div class="card pa-card"><b style="font-size:18px">${esc(r.host || "không có tên miền")}</b><div style="margin:6px 0 10px">Project ${esc(r.project_id)} (${esc(r.name)}). ${esc(state)}</div>${fx}${other}<div style="margin-top:12px">${btn}</div></div>`;
+  $("snGo")?.addEventListener("click", async () => {
+    const on = $("snGo").dataset.on === "1";
+    if (!confirm(`${on ? "THÊM" : "GỠ"} tuyết trên ${r.host}?\nProject ${r.project_id} (${r.name}), sẽ build.`)) return;
+    $("snGo").disabled = true; const s = await paPost("/snow/run", { project_id, on, host: r.host, ticket: $("snTicket").value.trim() }); if (!s.ok) { $("snGo").disabled = false; return toast(s.error); }
+    jobWatch("/snow/job?id=" + s.job, $("snJob"), () => {}, on ? "Web đã có tuyết" : "Đã gỡ tuyết", "Đã build, cần mở web xem lại");
+  });
+});
+$("stLoad").addEventListener("click", async () => {
+  const project_id = $("stProject").value; if (!project_id) return toast("Chọn project trước");
+  $("stJob").innerHTML = ""; $("stOut").innerHTML = '<div class="empty">Đang xem trạng thái...</div>';
+  const r = await paPost("/site/info", { project_id }); if (!r.ok) { $("stOut").innerHTML = `<div class="card pa-err">${esc(r.error)}</div>`; return; }
+  const to = r.status === 1 ? 3 : r.status === 3 ? 1 : 0;
+  $("stOut").innerHTML = `<div class="card pa-card"><b style="font-size:18px">${esc(r.host || "không có tên miền")}</b><div style="margin:6px 0 12px">Project ${esc(r.project_id)} (${esc(r.name)}) ${esc(r.status_name)}, web đang trả về ${r.http || "không vào được"}.</div>${to ? `<button class="btn primary" id="stGo">${to === 3 ? "Đóng web này" : "Mở lại web này"}</button>` : "Trạng thái này tool không đụng, xem trong CMS."}</div>`;
+  $("stGo")?.addEventListener("click", async () => {
+    if (!confirm(`${to === 3 ? "ĐÓNG" : "MỞ LẠI"} web ${r.host}?\nProject ${r.project_id} (${r.name})`)) return;
+    $("stGo").disabled = true; const s = await paPost("/site/run", { project_id, to, host: r.host, ticket: $("stTicket").value.trim() }); if (!s.ok) { $("stGo").disabled = false; return toast(s.error); }
+    jobWatch("/site/job?id=" + s.job, $("stJob"), () => {}, to === 3 ? "Web đã đóng (503)" : "Web đã mở lại", "CMS đã đổi trạng thái, web chưa theo kịp");
+  });
+});
+for (const [k, [ticket, pre, after]] of Object.entries(PICK)) {
+  const host = k === "pa" ? $("paTicket") : $(pre + "Store"), sel = document.createElement("select");
+  sel.id = k + "Pick"; sel.style.minWidth = "320px"; host.before(sel);
+  const fill = () => { const v = sel.value; sel.innerHTML = '<option value="">Chọn ticket của mình...</option>' + (crmData?.items || []).filter((x) => x.mine).map((x) => `<option value="${esc(x.id)}">id${esc(x.store_id)} · ${esc(stripSubject(x.subject))}</option>`).join(""); sel.value = v; };
+  sel.addEventListener("pointerdown", fill); sel.addEventListener("focus", fill); fill();
+  sel.addEventListener("change", async () => {
+    const x = (crmData?.items || []).find((i) => i.id === sel.value); if (!x) return;
+    if (ticket) $(ticket).value = x.id;
+    if (k === "fx") $("fxTicket")?.setAttribute("value", x.id);
+    if (pre) {
+      $(pre + "Store").value = x.store_id; const r = await (await fetch("/fix/projects?q=" + encodeURIComponent(x.store_id))).json(); if (!r.ok) return toast(r.error);
+      $(pre + "Project").innerHTML = r.items.length ? r.items.map((p) => `<option value="${esc(p.id)}">${esc(p.id)} · ${esc(p.domain || p.code || "")} · org ${esc(p.org)}</option>`).join("") : '<option value="">Không thấy project</option>';
+      if (r.items.length !== 1) return toast(r.items.length ? "Có nhiều project, chọn đúng cái rồi bấm Tải" : "Không thấy project");
+    }
+    after();
+  });
+}
+// Tool runs stay visible: a bar at the bottom of the window and the ticket's row on the board.
+const toolRuns = new Map(); // CRM ticket id -> { tool, log, state, at }
+let curTool = { t: "", ticket: "" };
+function toolTrack(ticket, j) {
+  const id = String(ticket || ""); if (!id) return;
+  toolRuns.set(id, { tool: curTool.t, log: j?.log || [], state: j ? j.state : "running", ok: j?.result?.ok ?? j?.result?.check?.ok, at: Date.now() });
+  runPill(); bdRender();
+}
+function runPill() {
+  let el = $("runPill"); if (!el) { el = document.createElement("div"); el.id = "runPill"; el.setAttribute("role", "status"); el.style.cssText = "position:fixed;left:16px;bottom:16px;z-index:2000;display:flex;flex-direction:column;gap:6px;max-width:min(560px,90vw)"; document.body.append(el); }
+  const now = Date.now(), list = [...toolRuns].filter(([, r]) => r.state === "running" || now - r.at < 20000);
+  el.innerHTML = list.map(([id, r]) => { const x = (crmData?.items || []).find((i) => i.id === id), name = x ? `id${x.store_id}` : `#${id}`, last = String(r.log.at(-1) || "Đang bắt đầu…").replace(/^\d\d:\d\d:\d\d\s*/, ""), run = r.state === "running";
+    return `<div class="card" style="margin:0;padding:10px 14px;box-shadow:0 6px 24px #0008;border-left:4px solid ${run ? "var(--accent,#7aa2ff)" : r.state === "done" && r.ok !== false ? "#3fb950" : "#f85149"}"><b>${run ? "⏳" : r.state === "done" && r.ok !== false ? "✅" : "⚠"} ${esc(name)} · ${esc(TOOLS[r.tool]?.[0] || "Công cụ")}</b><div class="store">${esc(run ? last : r.state === "done" ? (r.ok === false ? "Đã build, cần mở web xem lại" : "Xong, đã kiểm tra web") : "Lỗi: " + last)}</div></div>`; }).join("");
+  if (list.some(([, r]) => r.state !== "running")) setTimeout(runPill, 20500);
+}
+function jobWatch(url, box, done, good = "Đã thấy đủ trên web thật", bad = "Đã build, cần mở web xem lại") {
+  box.innerHTML = '<div class="card"><pre>Đang chạy...</pre></div>'; const pre = box.querySelector("pre");
+  box.scrollIntoView({ block: "start" });
+  const ticket = curTool.ticket || $(TOOLS[curTool.t]?.[2] + "Pick")?.value || ""; toolTrack(ticket, null);
+  const t = setInterval(async () => {
+    let j; try { j = await (await fetch(url, { cache: "no-store" })).json(); } catch { return; }
+    pre.textContent = (j.log || []).join("\n"); toolTrack(ticket, j); if (j.state === "running") return;
+    clearInterval(t); tkDirty = true; loadTickets(); loadCrm(true); // the board picks up the ledger row
+    if (j.state !== "done") pre.textContent += "\n❌ " + (j.error || "mất job");
+    else box.insertAdjacentHTML("beforeend", `<div class="card pa-card ${j.result.ok ? "pa-ok" : "pa-err"}"><b>${j.result.ok ? "✅ " + good : "⚠ " + bad}</b> <a href="${esc(j.result.url)}" target="_blank" rel="noopener">${esc(j.result.url)}</a><div class="pa-shots">${j.result.shots.map((x) => `<figure><img src="data:image/jpeg;base64,${x.data}"><figcaption>${x.width}px</figcaption></figure>`).join("")}</div></div>`);
+    done(j.state === "done");
+  }, 2500);
+}
+
+// ================= SERVICE =================
+let sv = null; // { project_id, version, groups, adds: [{group, name, price, desc, why}] , edits: {id: {name, price, desc}}, del: Set, why: {id: []} }
+$("svLoad").addEventListener("click", async () => {
+  const project_id = $("svProject").value; if (!project_id) return toast("Chọn project trước");
+  $("svDoubt").innerHTML = ""; $("svOut").innerHTML = '<div class="empty">Đang đọc bảng giá...</div>'; $("svAi").disabled = true;
+  const r = await paPost("/svc/load", { project_id });
+  if (!r.ok) { $("svOut").innerHTML = `<div class="card pa-err">${esc(r.error)}</div>`; return; }
+  sv = { project_id, version: r.version, groups: r.groups, text_pages: r.text_pages, mirror: true, q: "", adds: [], edits: {}, del: new Set(), why: {} }; $("svAi").disabled = false; $("svWhole").disabled = false; svRender();
+  if (curTool?.mode === "menu" && curTool.ticket && curTool.ticket === $("svTicket").value.trim()) { curTool.mode = ""; svWholeOpen(true); }
+});
+const svRow = (attr, v, o, cls, why) => `<tr class="${cls}" ${attr}><td><input type="text" data-k="name" value="${esc(v.name)}" placeholder="Tên">${why?.length ? `<div class="store">⚠ ${why.map(esc).join("; ")}</div>` : ""}</td><td><input type="text" data-k="price" value="${esc(v.price)}" placeholder="Giá">${o && o.price !== v.price ? `<div class="store">cũ: ${esc(o.price || "trống")}</div>` : ""}</td><td><input type="text" data-k="desc" value="${esc(v.desc)}" placeholder="Mô tả" ${v.rich ? 'readonly style="opacity:.6" title="Mô tả có định dạng, sửa trong CMS"' : ""}></td><td><button class="pill" data-svdel title="Bỏ / giữ lại">✕</button></td></tr>`;
+const svGroup = (g) => `<div class="card pa-card" data-svg><div class="pa-row"><b>${esc(g.path)}</b> <span class="store">${g.items.length} dịch vụ${g.off ? " · đang tắt" : ""}</span><span class="grow"></span><button class="pill" data-svadd="${g.id}">+ Thêm dịch vụ</button></div>
+    <table class="sv-tbl">${g.items.map((x) => { const v = { ...x, ...sv.edits[x.id] }; return svRow(`data-id="${x.id}"`, v, x, `${sv.edits[x.id] ? "chg" : ""} ${sv.why[x.id]?.length ? "warn" : ""} ${sv.del.has(x.id) ? "del" : ""}`, sv.why[x.id]); }).join("")}${sv.adds.map((a, i) => a.group === g.id ? svRow(`data-add="${i}"`, a, null, "chg" + (a.why?.length ? " warn" : ""), a.why?.length ? a.why : ["dịch vụ mới"]) : "").join("")}</table></div>`;
+const svCount = () => { const n = svOps().length; $("svN").textContent = n ? `${n} thay đổi` : "Chưa đổi gì"; $("svGo").disabled = !n; };
+function svFilter() {
+  const q = sv.q.trim().toLowerCase();
+  for (const c of document.querySelectorAll("#svOut [data-svg]")) { let any = !q; for (const tr of c.querySelectorAll("tr")) { const hit = !q || tr.dataset.add != null || [...tr.querySelectorAll("input")].some((i) => i.value.toLowerCase().includes(q)); tr.hidden = !hit; any ||= hit; } c.hidden = !any; }
+  if (q) for (const d of document.querySelectorAll("#svOut .sv-page")) if (d.querySelector("[data-svg]:not([hidden])")) d.open = true;
+}
+function svRender() {
+  const main = sv.groups.filter((g) => g.main), other = [...new Set(sv.groups.filter((g) => !g.main).map((g) => g.page))];
+  const touched = (g) => sv.adds.some((a) => a.group === g.id) || g.items.some((x) => sv.edits[x.id] || sv.del.has(x.id) || sv.why[x.id]);
+  $("svOut").innerHTML = `<div class="toolbar"><input type="search" id="svQ" placeholder="Tìm dịch vụ hoặc giá" value="${esc(sv.q)}" style="max-width:420px"><span class="store">Trang chính: ${esc(main[0]?.page)}${other.length ? ` · trang khác có giá: ${other.map((p) => esc(p === "/" ? "trang chủ" : p)).join(", ")}` : ""}</span></div>
+    ${sv.text_pages?.length ? `<div class="pa-q">Trang có giá viết trong đoạn văn, bảng này không sửa được: ${sv.text_pages.map(esc).join(", ")}. Dùng "Sửa SĐT, link, giờ" hoặc CMS.</div>` : ""}`
+    + main.map(svGroup).join("") + other.map((p) => { const gs = sv.groups.filter((g) => !g.main && g.page === p); return `<details class="card sv-page" ${gs.some(touched) ? "open" : ""}><summary>Trang ${p === "/" ? "chủ" : esc(p)} (${gs.reduce((a, g) => a + g.items.length, 0)} dịch vụ)</summary>${gs.map(svGroup).join("")}</details>`; }).join("")
+    + `<div class="sv-bar"><b id="svN"></b>${other.length ? `<label class="chk"><input type="checkbox" id="svMir" ${sv.mirror ? "checked" : ""}> Sửa luôn dịch vụ trùng ở trang khác</label>` : ""}<span class="grow"></span><button class="btn primary" id="svGo">Xem thay đổi</button></div><div id="svJob"></div>`;
+  $("svGo").addEventListener("click", svPreview); $("svMir")?.addEventListener("change", (ev) => { sv.mirror = ev.target.checked; $("svJob").innerHTML = ""; });
+  $("svQ").addEventListener("input", (ev) => { sv.q = ev.target.value; svFilter(); }); svCount(); svFilter();
+}
+$("svOut").addEventListener("input", (ev) => { if (ev.target.closest("input[data-k]")) ev.target.dispatchEvent(new Event("change", { bubbles: true })); });
+$("svOut").addEventListener("change", (ev) => {
+  const i = ev.target.closest("input[data-k]"); if (!i) return; const tr = i.closest("tr"), k = i.dataset.k;
+  if (tr.dataset.add != null) { sv.adds[tr.dataset.add][k] = i.value; $("svJob").innerHTML = ""; return svCount(); }
+  const id = tr.dataset.id, x = sv.groups.flatMap((g) => g.items).find((y) => y.id === id), e = (sv.edits[id] ||= {});
+  if (i.value === x[k]) delete e[k]; else e[k] = i.value;
+  if (!Object.keys(e).length) delete sv.edits[id];
+  tr.classList.toggle("chg", !!sv.edits[id]); $("svJob").innerHTML = ""; svCount(); // an old preview must not be built
+});
+$("svOut").addEventListener("click", (ev) => {
+  const a = ev.target.closest("[data-svadd]"); if (a) { sv.adds.push({ group: a.dataset.svadd, name: "", price: "", desc: "" }); return svRender(); }
+  const d = ev.target.closest("[data-svdel]"); if (!d) return; const tr = d.closest("tr");
+  if (tr.dataset.add != null) { sv.adds.splice(Number(tr.dataset.add), 1); return svRender(); }
+  sv.del.has(tr.dataset.id) ? sv.del.delete(tr.dataset.id) : sv.del.add(tr.dataset.id); tr.classList.toggle("del"); $("svJob").innerHTML = ""; svCount();
+});
+const svOps = () => [...Object.entries(sv.edits).filter(([id]) => !sv.del.has(id)).map(([id, e]) => ({ op: "edit", id, ...e })), ...[...sv.del].map((id) => ({ op: "remove", id })), ...sv.adds.filter((a) => a.name.trim() || a.price.trim()).map((a) => ({ op: "add", group: a.group, name: a.name, price: a.price, desc: a.desc }))];
+$("svAi").addEventListener("click", async () => {
+  const ticket = $("svTicket").value.trim(); if (!ticket) return toast("Nhập ticket CRM");
+  if (svOps().length && !confirm("Bỏ các thay đổi đang sửa dở trên bảng?")) return;
+  $("svAi").disabled = true; $("svDoubt").innerHTML = '<div class="empty">AI đang đọc ticket 2 lần...</div>';
+  const r = await paPost("/svc/ai", { ticket, project_id: sv.project_id }); $("svAi").disabled = false;
+  if (!r.ok) { $("svDoubt").innerHTML = `<div class="card pa-err">${esc(r.error)}</div>`; return; }
+  sv.edits = {}; sv.adds = []; sv.del = new Set(); sv.why = {};
+  for (const x of r.rows) {
+    const why = x.why.map((w) => w + (x.source ? ` (ticket: "${x.source}")` : ""));
+    if (x.op === "add") sv.adds.push({ group: x.group, name: x.name, price: x.price, desc: x.desc, why });
+    else { if (why.length) sv.why[x.id] = [...(sv.why[x.id] || []), ...why]; if (x.op === "edit") { const e = {}; for (const k of ["name", "price", "desc"]) if (x[k] !== undefined) e[k] = x[k]; sv.edits[x.id] = { ...sv.edits[x.id], ...e }; } }
+  } // removals are only flagged: a person presses ✕
+  $("svDoubt").innerHTML = `<div class="card pa-card"><b>${esc(r.ticket.subject)}</b><div class="pa-note">${esc([r.ticket.text, ...r.ticket.notes].join("\n---\n"))}</div><div class="ga-grid">${r.images.map((m) => `<figure><a href="${esc(m.url)}" target="_blank" rel="noopener"><img src="/auto/img?u=${encodeURIComponent(m.url)}"></a></figure>`).join("")}</div>${r.doubts.length ? `<ul class="pa-warn">${r.doubts.map((d) => `<li>${esc(d)}</li>`).join("")}</ul>` : ""}<div class="store">${r.rows.length} thay đổi · ${esc(r.usage.model)}: ${r.usage.input} token vào / ${r.usage.output} ra</div></div>`;
+  svRender();
+});
+async function svPreview() {
+  $("svGo").disabled = true; const b = { project_id: sv.project_id, version: sv.version, ops: svOps(), mirror: sv.mirror }, r = await paPost("/svc/preview", b);
+  $("svGo").disabled = false; setTimeout(() => $("svJob").scrollIntoView({ block: "start" }));
+  if (!r.ok) { $("svJob").innerHTML = `<div class="card pa-err">${esc(r.error)}</div>`; return; }
+  $("svJob").innerHTML = `<div class="card pa-card" style="margin-top:12px"><b style="font-size:18px">Sẽ đổi ${r.summary.length} chỗ trên ${r.pages.length} trang</b>${r.warnings.length ? `<ul class="pa-warn">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}<table class="pa-tbl">${r.summary.map((s) => `<tr><td><span class="chip ${s.kind === "bỏ" ? "err" : "ok"}">${esc(s.kind)}</span></td><td><b>${s.page === "/" ? "trang chủ" : esc(s.page)}</b></td><td class="store">${esc(s.group)}</td><td>${esc(s.text)}</td></tr>`).join("")}</table><div class="toolbar"><span class="grow"></span><button class="btn primary" id="svRun">Đưa lên web thật</button></div></div><div id="svLog"></div>`;
+  $("svRun").addEventListener("click", async () => {
+    if (!confirm(`Project ${b.project_id}: đổi ${r.summary.length} chỗ trên web thật?`)) return;
+    $("svRun").disabled = true; const s = await paPost("/svc/run", { ...b, ticket: $("svTicket").value.trim() });
+    if (!s.ok) return toast(s.error); jobWatch("/svc/job?id=" + s.job, $("svLog"), () => {});
+  });
+}
+
+// ----- whole new menu (component library) -----
+const SV_MENU_HELP = `# Nail Enhancements
+## Full Set
+Acrylic Overlay | $40+
+Gel X: $50+
+## Refill
+Gel X $45+
+# Pedicure
+Deluxe Pedicure | $45 | Scrub, mask, hot towel
+> dòng bắt đầu bằng > là mô tả của dịch vụ ngay trên`;
+$("svWhole").addEventListener("click", () => svWholeOpen(false));
+// auto = opened from the ticket: take the AE's words and show the preview at once (nothing is changed until "Thay")
+function svWholeOpen(auto) {
+  if (!sv) return toast("Tải bảng giá trước");
+  $("svDoubt").innerHTML = `<div class="card pa-card"><b>Thay cả menu mới</b> <span class="store">0 token · dựng nhóm mới theo component library của template, giữ ảnh + ghi chú nhóm cũ cùng tên, nhóm cũ không có trong menu mới sẽ bị BỎ.</span>
+    <div class="pa-row" style="margin-top:8px"><button class="btn" id="svmFromTicket">Lấy chữ AE trong ticket</button><span class="store">"#" = nhóm, "##" = mục con (Full Set, Refill…), "Tên | Giá | Mô tả" hoặc "Tên $Giá". Không có # thì dòng không giá = tên nhóm.</span></div>
+    <textarea id="svmText" rows="16" style="width:100%;margin-top:8px;font:13px/1.45 ui-monospace,monospace;background:transparent;color:inherit;border:1px solid color-mix(in srgb, currentColor 25%, transparent);border-radius:8px;padding:8px" placeholder="${esc(SV_MENU_HELP)}"></textarea>
+    <div id="svmImgs" class="ga-grid"></div>
+    <div class="toolbar"><span class="grow"></span><button class="btn primary" id="svmGo">Xem menu mới</button></div><div id="svmOut"></div></div>`;
+  $("svmFromTicket").addEventListener("click", async () => {
+    const ticket = $("svTicket").value.trim(); if (!ticket) return toast("Nhập ticket CRM");
+    const r = await paPost("/svc/ticket-text", { ticket }); if (!r.ok) return toast(r.error);
+    $("svmText").value = r.text; $("svmImgs").innerHTML = r.images.map((u) => `<figure><a href="${esc(u)}" target="_blank" rel="noopener"><img src="/auto/img?u=${encodeURIComponent(u)}"></a></figure>`).join("");
+    if (r.images.length) toast("Ticket có ảnh menu: gõ menu theo ảnh vào ô (hoặc dùng AI đọc ticket)");
+    if (auto && r.text.trim()) $("svmGo").click();
+  });
+  $("svmText").addEventListener("input", () => { $("svmOut").innerHTML = ""; });
+  $("svmGo").addEventListener("click", async () => {
+    const b = { project_id: sv.project_id, version: sv.version, menu: $("svmText").value }; if (!b.menu.trim()) return toast("Menu mới trống");
+    $("svmGo").disabled = true; const r = await paPost("/svc/menu/preview", b); $("svmGo").disabled = false;
+    if (!r.ok) { $("svmOut").innerHTML = `<div class="card pa-err">${esc(r.error)}</div>`; return; }
+    const tree = r.menu.map((g) => `<div style="margin-top:6px"><b>${esc(g.title || "(không tên)")}</b>${g.items.map((x) => `<div class="store">• ${esc(x.name)} — ${esc(x.price || "không giá")}${x.desc ? ` · ${esc(x.desc)}` : ""}</div>`).join("")}${g.subs.map((s) => `<div style="margin-left:14px"><i>${esc(s.title)}</i>${s.items.map((x) => `<div class="store">• ${esc(x.name)} — ${esc(x.price || "không giá")}${x.desc ? ` · ${esc(x.desc)}` : ""}</div>`).join("")}</div>`).join("")}</div>`).join("");
+    const cut = r.summary.filter((s) => s.kind === "bỏ").length;
+    $("svmOut").innerHTML = `<div class="card pa-card" style="margin-top:10px"><b>Block ${esc(r.block)} · ${r.summary.length - cut} nhóm mới${cut ? `, bỏ ${cut} nhóm cũ` : ""}</b>${r.warnings.length ? `<ul class="pa-warn">${r.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}<table class="pa-tbl">${r.summary.map((s) => `<tr><td><span class="chip ${s.kind === "bỏ" ? "err" : "ok"}">${esc(s.kind)}</span></td><td><b>${esc(s.group)}</b></td><td class="store">${esc(s.text)}</td></tr>`).join("")}</table><details open><summary>Menu tool đọc được (so lại với ticket)</summary>${tree}</details><div class="toolbar"><span class="grow"></span><button class="btn primary" id="svmRun">Thay menu trên web thật</button></div></div><div id="svmLog"></div>`;
+    $("svmRun").addEventListener("click", async () => {
+      if (!confirm(`Project ${b.project_id}: thay cả menu${cut ? `, BỎ ${cut} nhóm cũ` : ""}?`)) return;
+      $("svmRun").disabled = true; const s = await paPost("/svc/menu/run", { ...b, ticket: $("svTicket").value.trim() });
+      if (!s.ok) return toast(s.error); jobWatch("/svc/job?id=" + s.job, $("svmLog"), () => {});
+    });
+  });
+  $("svDoubt").scrollIntoView({ block: "start" });
+  if (auto && $("svTicket").value.trim()) $("svmFromTicket").click();
+}
+
+// ================= GALLERY =================
+let ga = { project_id: "", version: "", pics: [] };
+const gaShow = () => { $("gaMsg").textContent = ga.pics.length ? `${ga.pics.length} ảnh sẽ thêm (bấm ảnh để bỏ)` : "Chưa có ảnh nào."; $("gaPics").innerHTML = ga.pics.map((p, i) => `<figure data-ga="${i}" style="cursor:pointer"><img src="data:image/jpeg;base64,${p.data}"><figcaption>${esc(p.name)} · ${p.kb} KB</figcaption></figure>`).join(""); };
+$("gaPics").addEventListener("click", (ev) => { const f = ev.target.closest("[data-ga]"); if (f) { ga.pics.splice(Number(f.dataset.ga), 1); gaShow(); } });
+$("gaLoad").addEventListener("click", async () => {
+  const project_id = $("gaProject").value; if (!project_id) return toast("Chọn project trước");
+  const r = await paPost("/gal/load", { project_id }); if (!r.ok) { $("gaOut").innerHTML = `<div class="card pa-err">${esc(r.error)}</div>`; return; }
+  if (ga.project_id !== project_id) ga.pics.forEach((p) => delete p.up);
+  ga.project_id = project_id; ga.version = r.version;
+  $("gaCat").innerHTML = r.cats.map((c) => `<option value="${c.id}">${esc(c.title)} (${c.n} ảnh)${c.hidden ? " · ẩn" : ""}</option>`).join("");
+  $("gaOut").innerHTML = `<div class="card pa-card">${r.cats.map((c) => `<div class="pa-row"><b>${esc(c.title)}</b> <span class="store">${c.n} ảnh</span></div><div class="ga-grid">${c.sample.map((u) => `<figure><img loading="lazy" src="${esc(u)}"></figure>`).join("")}</div>`).join("")}</div>`;
+});
+async function gaAdd(list) { // [{ name, url }]
+  for (const x of list) { try { const c = await paCompress(x.url, true); if (ga.pics.some((p) => p.data === c.data)) { toast(x.name + ": trùng ảnh, bỏ qua"); continue; } ga.pics.push({ ...c, name: x.name }); gaShow(); } catch { toast("Không đọc được " + x.name); } }
+}
+$("gaFromTicket").addEventListener("click", async () => {
+  const r = await paPost("/gal/ticket", { ticket: $("gaTicket").value.trim() }); if (!r.ok) return toast(r.error);
+  $("gaOut").insertAdjacentHTML("afterbegin", `<div class="card pa-card"><b>${esc(r.subject)}</b><div class="pa-note">${esc(r.text)}</div>${r.others.length ? `<div class="pa-q">File không phải ảnh: ${r.others.map(esc).join(", ")}</div>` : ""}</div>`);
+  if (!r.images.length) return toast("Ticket không có ảnh đính kèm");
+  gaAdd(r.images.map((x) => ({ name: x.name, url: "/auto/img?u=" + encodeURIComponent(x.url) })));
+});
+$("gaFiles").addEventListener("change", async () => { const l = [...$("gaFiles").files].map((f) => ({ name: f.name, url: URL.createObjectURL(f) })); $("gaFiles").value = ""; await gaAdd(l); l.forEach((x) => URL.revokeObjectURL(x.url)); });
+$("gaGo").addEventListener("click", async () => {
+  const cat = $("gaCat"); if (!ga.version || !cat.value) return toast("Tải gallery trước"); if (!ga.pics.length) return toast("Chưa có ảnh");
+  if (!confirm(`Project ${ga.project_id}: thêm ${ga.pics.length} ảnh lên đầu "${cat.selectedOptions[0].textContent}" và build web thật?`)) return;
+  $("gaGo").disabled = true; const out = [];
+  try { for (const p of ga.pics) { $("gaJob").innerHTML = `<div class="card"><pre>Đang up ${out.length + 1}/${ga.pics.length}...</pre></div>`; if (!p.up) { const r = await paPost("/gal/upload", { project_id: ga.project_id, name: p.name, data: p.data }); if (!r.ok) throw new Error(r.error); p.up = r.url; } out.push({ url: p.up, alt: $("gaAlt").value.trim() }); }
+    const s = await paPost("/gal/run", { project_id: ga.project_id, version: ga.version, cat: cat.value, pics: out, ticket: $("gaTicket").value.trim() }); if (!s.ok) throw new Error(s.error);
+    jobWatch("/gal/job?id=" + s.job, $("gaJob"), (ok) => { $("gaGo").disabled = false; if (ok) { ga.pics = []; ga.version = ""; $("gaCat").innerHTML = '<option value="">Tải lại gallery</option>'; gaShow(); } });
+  } catch (e) { $("gaJob").innerHTML = `<div class="card pa-err">${esc(e.message)}</div>`; $("gaGo").disabled = false; }
+});
+
+// ================= SỬA NHANH =================
+let fxHits = [], fxTimer = null;
+$("fxFind").addEventListener("click", async () => {
+  const r = await (await fetch("/fix/projects?q=" + encodeURIComponent($("fxStore").value.trim()))).json();
+  if (!r.ok) return toast(r.error);
+  $("fxProject").innerHTML = r.items.length ? r.items.map((x) => `<option value="${esc(x.id)}">${esc(x.id)} · ${esc(x.domain || x.code || "")} · org ${esc(x.org)}</option>`).join("") : '<option value="">Không thấy project</option>';
+});
+$("fxStore").addEventListener("keydown", (e) => { if (e.key === "Enter") $("fxFind").click(); });
+$("fxScan").addEventListener("click", async () => {
+  const project_id = $("fxProject").value, find = $("fxOld").value.trim();
+  if (!project_id) return toast("Chọn project trước"); if (!find) return toast("Nhập nội dung cũ");
+  $("fxOut").innerHTML = '<div class="empty">Đang tìm trong web (10 đến 30 giây)...</div>';
+  const r = await paPost("/fix/scan", { project_id, find });
+  if (!r.ok) { $("fxOut").innerHTML = `<div class="card pa-err">${esc(r.error)}</div>`; return; }
+  fxHits = r.hits;
+  if (!fxHits.length) { $("fxOut").innerHTML = '<div class="empty">Không thấy chỗ nào.</div>'; return; }
+  $("fxOut").innerHTML = `<div class="card"><table class="pa-tbl"><tr><th><input type="checkbox" id="fxAll" checked></th><th>File</th><th>Nội dung</th></tr>${fxHits.map((h) => `<tr><td><input type="checkbox" data-fx="${esc(h.id)}" checked></td><td class="store">${esc(h.path)}:${h.line}</td><td>${esc(h.before)}<mark>${esc(h.hit)}</mark>${esc(h.after)}</td></tr>`).join("")}</table></div>
+    <div class="toolbar"><input type="text" id="fxNew" placeholder="Nội dung MỚI" style="min-width:280px"><input type="text" id="fxTicket" placeholder="Ticket CRM (để ghi sổ)" value="${esc($("fxPick")?.value || "")}" style="width:190px"><input type="text" id="fxNote" placeholder="Note sheet (vd business phone)" style="width:210px"><span class="grow"></span><button class="btn primary" id="fxGo">Thay trên web thật</button></div><div id="fxJob"></div>`;
+  $("fxAll").addEventListener("change", () => document.querySelectorAll("[data-fx]").forEach((c) => { c.checked = $("fxAll").checked; }));
+  $("fxGo").addEventListener("click", async () => {
+    const ids = [...document.querySelectorAll("[data-fx]:checked")].map((c) => c.dataset.fx), replace = $("fxNew").value.trim();
+    if (!ids.length || !replace) return toast("Chọn chỗ cần thay và nhập nội dung mới");
+    if (!confirm(`Project ${project_id}: thay ${ids.length} chỗ\n\n"${find}"\n→ "${replace}"\n\nWeb thật sẽ được build lại.`)) return;
+    $("fxGo").disabled = true; $("fxJob").innerHTML = '<div class="card"><pre id="fxLog">Đang chạy...</pre></div>';
+    const s = await paPost("/fix/run", { project_id, find, replace, ids, ticket: $("fxTicket").value.trim(), note: $("fxNote").value.trim() });
+    if (!s.ok) { $("fxLog").textContent = s.error; $("fxGo").disabled = false; return; }
+    clearInterval(fxTimer);
+    fxTimer = setInterval(async () => {
+      let j; try { j = await (await fetch("/fix/job?id=" + s.job, { cache: "no-store" })).json(); } catch { return; }
+      $("fxLog").textContent = j.log.join("\n"); if (j.state === "running") return;
+      clearInterval(fxTimer);
+      if (j.state === "error") { $("fxLog").textContent += "\n❌ " + j.error; $("fxGo").disabled = false; return; }
+      $("fxJob").insertAdjacentHTML("beforeend", `<div class="card pa-card ${j.result.ok ? "pa-ok" : "pa-err"}"><b>${j.result.ok ? "✅ Web đã có nội dung mới" : "⚠ Đã build, chưa thấy nội dung mới"}</b> <a href="${esc(j.result.url)}" target="_blank" rel="noopener">${esc(j.result.url)}</a><div class="pa-shots">${j.result.shots.map((x) => `<figure><img src="data:image/jpeg;base64,${x.data}"><figcaption>${x.width}px</figcaption></figure>`).join("")}</div></div>`);
+      tkDirty = true;
+    }, 2500);
+  });
+});
+
+// ================= ALERTS =================
+let MCP_LATEST = "";
+const blocks = [];          // guard blocked a change: {ts, project, items, ticket}
+const dismissed = new Set(JSON.parse(store.get("dismissed") || "[]"));
+function verLt(a, b) { const pa = String(a || "0").split(".").map(Number), pb = String(b || "0").split(".").map(Number); for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) < (pb[i] || 0); } return false; }
+const isBuildCall = (c) => BUILDS.has(c.tool) && !c.args?.dry_run || (c.tool === "edit_file" && c.args?.build);
+const guardError = (c) => /ĐÃ CHẶN/.test(c.result || "");
+
+function renderAlerts() {
+  const now = Date.now(), out = [];
+  const all = order.map((id) => calls.get(id));
+  // 1. changes blocked by the guard, until a later successful build on that project
+  for (const b of blocks) {
+    const key = `blk-${b.ts}-${b.project}`;
+    if (dismissed.has(key) || now - new Date(b.ts).getTime() > 12 * 3600e3) continue;
+    const later = all.some((c) => c.project === b.project && (isBuildCall(c) || c.tool === "unstage") && c.ok && new Date(c.ts) > new Date(b.ts)); // built since, or the blocked draft was thrown away
+    if (later) continue;
+    out.push({ key, cls: "warn", title: `⏸ Chờ bạn duyệt · project #${b.project}${b.ticket ? " · ticket " + b.ticket : ""}`, body: `Guard chặn vì thay đổi sẽ bỏ nội dung cũ. Trả lời agent trong chat (đồng ý thì nó build với allow_remove).`, list: b.items });
+  }
+  // 2. builds that look wrong: running too long, or failed (not a guard block)
+  // Errors before any build started (edit text not found, nothing staged…) are not build failures.
+  const notBuildErr = (c) => /không thấy old_string|Chưa stage|Thiếu |không hợp lệ|Không hiểu|ĐÃ CHẶN/i.test(c.result || "");
+  const fixedLater = (c) => all.some((x) => x !== c && x.project === c.project && isBuildCall(x) && x.ok && new Date(x.ts) > new Date(c.ts));
+  for (const c of all) {
+    if (!isBuildCall(c)) continue;
+    const age = now - new Date(c.ts).getTime();
+    if (age > 3 * 3600e3) continue;
+    const key = `bld-${c.id}`;
+    if (dismissed.has(key) || fixedLater(c)) continue;
+    if (c.running && age > 6 * 60e3 && age < 30 * 60e3) out.push({ key, cls: "warn", title: `⏳ Build chạy lâu bất thường · #${c.project || "?"} · ${c.tool}`, body: `Đã ${fmtDur(age)} chưa xong. Có thể build không được tạo — kiểm tra build_logs của project, cần thì build lại.` });
+    else if (!c.running && !c.ok && !notBuildErr(c)) out.push({ key, cls: "bad", title: `✖ Build lỗi · #${c.project || "?"} · ${c.tool} · ${usTime(c.ts)}`, body: String(c.result || "").split("\n")[0].slice(0, 220) });
+  }
+  // 3. a client still running an old MCP version (one alert per client)
+  if (MCP_LATEST) {
+    const seen = new Set();
+    for (const s of [...sessions.values()].sort((a, b) => b.last.localeCompare(a.last))) {
+      if (now - new Date(s.last).getTime() > 2 * 3600e3 || !s.calls) continue;
+      const cl = clientLabel(s.client).name;
+      if (seen.has(cl)) continue;
+      seen.add(cl); // the newest session of a client decides
+      if (s.server_version && !verLt(s.server_version, MCP_LATEST)) continue;
+      const key = `ver-${s.id}`;
+      if (dismissed.has(key)) continue;
+      out.push({ key, cls: "info", title: `↻ ${cl} đang chạy tool newzensite bản cũ (${s.server_version || "< 0.8"}, mới nhất ${MCP_LATEST})`, body: `Restart server newzensite trong ${cl} để có ngày giờ Mỹ, reply soạn sẵn và lệnh upgrade_plugin / set_timezone.` });
+    }
+  }
+  $("alerts").innerHTML = out.map((a) => `<div class="alert ${a.cls}"><div><b>${esc(a.title)}</b>${esc(a.body)}${a.list?.length ? `<ul>${a.list.slice(0, 6).map((x) => `<li>${esc(x)}</li>`).join("")}${a.list.length > 6 ? `<li>… +${a.list.length - 6}</li>` : ""}</ul>` : ""}</div><button class="x" data-dismiss="${esc(a.key)}" title="Ẩn">✕</button></div>`).join("");
+}
+$("alerts").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-dismiss]"); if (!b) return;
+  dismissed.add(b.dataset.dismiss); store.set("dismissed", JSON.stringify([...dismissed].slice(-300))); renderAlerts();
+});
+
+// ================= QUESTIONS =================
+let askDirty = false;
+let questions = [];
+const seenQ = new Set(JSON.parse(store.get("seenQ") || "[]"));
+const baseTitle = document.title;
+
+async function loadQuestions() {
+  try { questions = await (await fetch("/questions", { cache: "no-store" })).json(); } catch { return; }
+  renderQuestions();
+  const fresh = questions.filter((q) => !seenQ.has(q.id));
+  for (const q of fresh) {
+    seenQ.add(q.id);
+    try {
+      if ("Notification" in window && Notification.permission === "granted") {
+        const n = new Notification("AI đang hỏi bạn" + (q.project_id ? ` · #${q.project_id}` : ""), { body: q.question.slice(0, 180), requireInteraction: true, tag: q.id });
+        n.onclick = () => { window.focus(); n.close(); };
+      }
+    } catch {}
+    beep();
+  }
+  if (fresh.length) store.set("seenQ", JSON.stringify([...seenQ].slice(-200)));
+  document.title = questions.length ? `(${questions.length}) Câu hỏi · ${baseTitle}` : baseTitle;
+}
+
+function renderQuestions() {
+  const wrap = $("asks");
+  $("askWrap").hidden = !questions.length;
+  const ids = new Set(questions.map((q) => q.id));
+  for (const el of [...wrap.children]) if (!ids.has(el.dataset.id)) el.remove();
+  for (const q of questions) {
+    if (wrap.querySelector(`[data-id="${CSS.escape(q.id)}"]`)) continue;
+    const cl = clientLabel(q.client);
+    const el = document.createElement("div");
+    el.className = "ask"; el.dataset.id = q.id;
+    el.innerHTML = `<div class="meta"><span class="badge ${cl.cls}">${esc(cl.name)}</span>${q.project_id ? `<b>#${esc(q.project_id)}</b>` : ""}<span>${esc(usTime(q.ts))}</span></div>
+      <p class="q">${esc(q.question)}</p>
+      ${q.context ? `<pre>${esc(q.context)}</pre>` : ""}
+      <div class="opts">${(q.options || []).map((o, i) => `<button class="opt ${i ? "alt" : ""}" data-answer="${esc(o)}">${esc(o)}</button>`).join("")}</div>
+      ${q.allow_text || !(q.options || []).length ? `<div class="free"><textarea placeholder="${(q.options || []).length ? "Hoặc gõ câu trả lời khác…" : "Gõ câu trả lời…"}"></textarea><button class="btn send">Gửi</button></div>` : ""}
+      <div class="msg"></div>`;
+    wrap.appendChild(el);
+  }
+}
+
+async function sendAnswer(card, answer) {
+  if (!answer.trim()) { card.querySelector(".msg").textContent = "Chưa nhập câu trả lời."; return; }
+  card.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  let r = { ok: false, error: "Không gửi được." };
+  try { r = await (await fetch("/answer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: card.dataset.id, answer }) })).json(); } catch {}
+  if (r.ok) { toast(`Đã gửi: ${answer.slice(0, 60)}`); questions = questions.filter((q) => q.id !== card.dataset.id); renderQuestions(); document.title = questions.length ? `(${questions.length}) Câu hỏi · ${baseTitle}` : baseTitle; }
+  else { card.querySelector(".msg").textContent = r.error || "Lỗi"; card.querySelectorAll("button").forEach((b) => (b.disabled = false)); loadQuestions(); }
+}
+$("asks").addEventListener("click", (ev) => {
+  const card = ev.target.closest(".ask"); if (!card) return;
+  const opt = ev.target.closest(".opt");
+  if (opt) return sendAnswer(card, opt.dataset.answer);
+  if (ev.target.closest(".send")) return sendAnswer(card, card.querySelector("textarea").value);
+});
+$("asks").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey) && ev.target.tagName === "TEXTAREA") sendAnswer(ev.target.closest(".ask"), ev.target.value);
+});
+
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2800); }
+function beep() {
+  try {
+    const ctx = beep.ctx || (beep.ctx = new AudioContext());
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 880; g.gain.setValueAtTime(0.08, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.35);
+  } catch {}
+}
+
+// ================= ACTIVITY =================
+const calls = new Map(), order = [], sessions = new Map(), expanded = new Set();
+let notify = false, limit = 200;
+
+function summary(c) {
+  const a = c.args || {};
+  if (a.files && Array.isArray(a.files)) {
+    const names = a.files.map((f) => typeof f === "string" ? f : f.path);
+    return names.slice(0, 3).join(", ") + (names.length > 3 ? ` +${names.length - 3}` : "") + (a.dry_run ? " (xem trước)" : "");
+  }
+  if (c.tool === "push_files") return (a.dry_run ? "xem trước · " : "") + "toàn bộ thay đổi trong " + (a.local_dir || "").split(/[\\/]/).pop();
+  if (a.paths) return a.paths.join(", ") + (a.widths ? ` @ ${a.widths.join("/")}` : "");
+  if (a.url) return a.url + (a.widths ? ` @ ${a.widths.join("/")}` : "");
+  if (a.pattern) return `/${a.pattern}/` + (a.path_filter ? ` in ${a.path_filter}` : "");
+  if (a.path) return a.path + (a.action && a.action !== "edit" ? ` (${a.action})` : "");
+  if (a.source_url) return (a.file_name || a.source_url.split("/").pop()) + (a.folder ? ` → ${a.folder}/` : "");
+  if (a.local_path) return a.local_path.split(/[\\/]/).pop() + (a.folder ? ` → ${a.folder}/` : "");
+  if (c.tool === "ask_user") return `❓ ${a.question || ""}`;
+  if (c.tool === "read_ticket" || c.tool === "ticket_done") return `ticket ${String(a.ticket || "").replace(/.*\/detail\//, "")}` + (a.note ? ` · ${a.note}` : "");
+  if (c.tool === "my_tickets") return a.list_views ? "các view" : (a.view || "task của bạn") + (a.status ? ` · ${a.status}` : "");
+  if (a.time_zone) return a.time_zone;
+  if (a.plugin) return a.plugin;
+  if (a.deployment_uuid) return `deploy ${a.deployment_uuid.slice(0, 8)}…` + (a.confirm ? " ✔ xác nhận" : "");
+  if (a.keyword) return `"${a.keyword}"` + (a.organization_id ? ` · org ${a.organization_id}` : "");
+  if (a.activity_id) return `#${a.activity_id}`;
+  if (a.folder !== undefined) return `media/${a.folder}` + (a.filter ? ` · ${a.filter}` : "");
+  return "";
+}
+
+function ingest(evs) {
+  for (const e of evs) {
+    const s = sessions.get(e.session) || { id: e.session, client: e.client, first: e.ts, last: e.ts, calls: 0, cwd: "" };
+    s.last = e.ts; if (e.client && e.client !== "unknown") s.client = e.client; if (e.cwd) s.cwd = e.cwd;
+    if (e.server_version) s.server_version = e.server_version;
+    sessions.set(e.session, s);
+    if (e.type === "blocked") { if (!blocks.some((b) => b.ts === e.ts && b.project === e.project_id)) blocks.push({ ts: e.ts, project: e.project_id, items: e.items || [], ticket: e.ticket_id }); continue; }
+    if (e.type === "start") {
+      if (calls.has(e.id)) continue;
+      s.calls++;
+      calls.set(e.id, { id: e.id, tool: e.tool, client: e.client, session: e.session, project: e.project_id, args: e.args, ts: e.ts, running: true, notes: [] });
+      order.push(e.id);
+    } else if (e.type === "end") {
+      const c = calls.get(e.id); if (!c) continue;
+      Object.assign(c, { running: false, ok: e.ok, ms: e.ms, result: e.result, shots: e.shots || [], end: e.ts });
+      if (notify && document.hidden && (BUILDS.has(c.tool) || !e.ok) && !(c.args?.dry_run)) {
+        try { new Notification(`${e.ok ? "✔" : "✖"} ${c.tool}${c.project ? " · " + c.project : ""}`, { body: (e.result || "").slice(0, 140) }); } catch {}
+      }
+    } else if (e.type === "question" || e.type === "answer") askDirty = true;
+    else if (e.type === "ticket") tkDirty = true;
+    else if (e.type === "note") {
+      const run = [...order].reverse().map((id) => calls.get(id)).find((c) => c.session === e.session && new Date(c.ts) <= new Date(e.ts) && (!c.end || new Date(c.end) >= new Date(e.ts)));
+      if (run && !run.notes.some((n) => n.ts === e.ts && n.message === e.message)) run.notes.push({ ts: e.ts, message: e.message });
+    }
+  }
+  render();
+  renderAlerts();
+  if (askDirty) { askDirty = false; loadQuestions(); }
+  if (tkDirty) { tkDirty = false; loadTickets(); loadCrm(); }
+}
+
+const isStale = (c) => c.running && Date.now() - new Date(c.ts).getTime() > STALE_MS;
+
+function passes(c) {
+  const fc = $("fClient").value, fp = $("fProject").value, fk = $("fKind").value, ft = $("fText").value.trim().toLowerCase();
+  if (fc && clientLabel(c.client).name !== fc) return false;
+  if (fp && c.project !== fp) return false;
+  if (fk && kind(c.tool) !== fk) return false;
+  if ($("fErr").checked && (c.running || c.ok)) return false;
+  if (ft && !(c.tool + " " + JSON.stringify(c.args) + " " + (c.result || "")).toLowerCase().includes(ft)) return false;
+  return true;
+}
+
+function rowHtml(c) {
+  const cl = clientLabel(c.client), k = kind(c.tool), stale = isStale(c);
+  const ms = c.running ? Date.now() - new Date(c.ts).getTime() : c.ms;
+  const st = stale ? `<span class="st idle" title="Không thấy kết thúc — tiến trình MCP có thể đã tắt">?</span>` : c.running ? `<span class="st"><span class="spin"></span></span>` : c.ok ? `<span class="st ok">✓</span>` : `<span class="st err">✕</span>`;
+  let html = `<div class="row" data-id="${esc(c.id)}">
+    <span class="time" title="VN ${esc(vnTime(c.ts))}">${esc(usTime(c.ts))}</span>
+    <span class="cl"><span class="badge ${cl.cls}">${esc(cl.name)}</span></span>
+    <span class="pj">${c.project ? "#" + esc(c.project) : ""}</span>
+    <span class="what"><span class="tool k-${k}">${esc(c.tool)}</span><span class="sum">${esc(summary(c))}</span></span>
+    <span class="dur" ${c.running && !stale ? `data-run="${c.ts}"` : ""}>${stale ? "treo" : fmtDur(ms)}</span>${st}</div>`;
+  if (expanded.has(c.id)) {
+    html += `<div class="detail">`;
+    if (c.notes.length) html += `<h3>Tiến trình</h3><ul class="notes">${c.notes.map((n) => `<li><span class="time">${esc(usTimeSec(n.ts))}</span> ${esc(n.message)}</li>`).join("")}</ul>`;
+    html += `<h3>Tham số</h3><pre>${esc(JSON.stringify(c.args, null, 2))}</pre>`;
+    if (c.shots?.length) html += `<h3>Ảnh</h3><div class="shots">${c.shots.map((s) => `<a href="/shots/${esc(s.file)}" target="_blank"><img loading="lazy" src="/shots/${esc(s.file)}" alt=""><span>${esc(s.label)}</span></a>`).join("")}</div>`;
+    html += `<h3>Kết quả</h3><pre>${c.running ? (stale ? "Không thấy kết thúc — tiến trình MCP có thể đã tắt giữa chừng." : "Đang chạy…") : esc(c.result || "(trống)")}</pre>`;
+    html += `<h3>Phiên</h3><pre>${esc(c.session)} · bắt đầu ${esc(usTimeSec(c.ts))} (VN ${esc(vnTime(c.ts))})${c.end ? " · xong " + esc(usTimeSec(c.end)) : ""}</pre></div>`;
+  } else if (c.running && !stale && c.notes.length) {
+    html += `<div class="note-row">↳ ${esc(c.notes[c.notes.length - 1].message)}</div>`;
+  }
+  return html;
+}
+
+function fillSelect(sel, values, keep) {
+  const cur = sel.value || keep || "";
+  const first = sel.options[0].outerHTML;
+  sel.innerHTML = first + [...values].sort().map((v) => `<option ${v === cur ? "selected" : ""}>${esc(v)}</option>`).join("");
+}
+
+function render() {
+  const all = order.map((id) => calls.get(id));
+  const today = usDay();
+  const todays = all.filter((c) => usDay(c.ts) === today);
+  const running = all.filter((c) => c.running && !isStale(c));
+  const stale = all.filter(isStale);
+  $("cRun").textContent = running.length;
+  $("cRun").classList.toggle("hot", !!questions.length);
+  $("sRun").textContent = running.length;
+  $("sCalls").textContent = todays.length;
+  $("sBuild").textContent = todays.filter((c) => BUILDS.has(c.tool) && !c.args?.dry_run && c.ok).length;
+  $("sErr").textContent = todays.filter((c) => !c.running && !c.ok).length;
+  $("sProj").textContent = new Set(todays.map((c) => c.project).filter(Boolean)).size;
+  if ($("v-activity").hidden) return;
+
+  fillSelect($("fClient"), new Set(all.map((c) => clientLabel(c.client).name)), store.get("fClient"));
+  fillSelect($("fProject"), new Set(all.map((c) => c.project).filter(Boolean)), store.get("fProject"));
+
+  $("runningWrap").hidden = !running.length;
+  $("running").innerHTML = running.map(rowHtml).join("");
+
+  const shownAll = all.filter((c) => (!c.running || isStale(c)) && passes(c)).reverse();
+  const shown = shownAll.slice(0, limit);
+  let html = "", lastDay = "";
+  for (const c of shown) {
+    const d = usDay(c.ts);
+    if (d !== lastDay) { html += `<div class="dayhead">${esc(dayLabel(d))}${d === today ? " · hôm nay" : ""}</div>`; lastDay = d; }
+    html += rowHtml(c);
+  }
+  if (shownAll.length > limit) html += `<button class="more-btn" id="moreBtn">Xem thêm ${Math.min(200, shownAll.length - limit)} dòng cũ hơn</button>`;
+  $("list").innerHTML = html || `<div class="empty">${all.length ? "Không có thao tác nào khớp bộ lọc." : "Chưa có thao tác nào. Khi Claude hoặc Antigravity gọi tool newzensite, nó sẽ hiện ở đây."}</div>`;
+
+  const now = Date.now();
+  const ss = [...sessions.values()].filter((s) => s.calls > 0).sort((a, b) => b.last.localeCompare(a.last)).slice(0, 8);
+  $("sessions").innerHTML = ss.length ? ss.map((s) => {
+    const cl = clientLabel(s.client), on = now - new Date(s.last).getTime() < 10 * 60 * 1000;
+    return `<div class="sess"><span class="on-dot ${on ? "on" : ""}"></span><span class="badge ${cl.cls}">${esc(cl.name)}</span> · ${s.calls} lệnh
+      <div class="meta">${esc(usTime(s.first))} → ${esc(usTime(s.last))} (giờ Mỹ)</div></div>`;
+  }).join("") : `<div class="empty">—</div>`;
+}
+
+document.addEventListener("click", (ev) => {
+  if (ev.target.id === "moreBtn") { limit += 200; render(); return; }
+  const row = ev.target.closest(".row");
+  if (!row || ev.target.closest("a")) return;
+  const id = row.dataset.id;
+  expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+  render();
+});
+for (const id of ["fClient", "fProject", "fKind", "fErr"]) $(id).addEventListener("change", () => { store.set(id, $(id).value); render(); });
+$("fText").addEventListener("input", render);
+$("fKind").value = store.get("fKind") || "";
+
+$("btnNotify").addEventListener("click", async () => {
+  if (!("Notification" in window)) return;
+  const p = await Notification.requestPermission();
+  notify = p === "granted";
+  $("btnNotify").textContent = notify ? "🔔 Thông báo: bật" : "🔕 Thông báo bị chặn";
+});
+if ("Notification" in window && Notification.permission === "granted") { notify = true; $("btnNotify").textContent = "🔔 Thông báo: bật"; }
+else if ("Notification" in window && Notification.permission === "default" && !store.get("askedNotify")) {
+  store.set("askedNotify", "1");
+  Notification.requestPermission().then((p) => { notify = p === "granted"; if (notify) $("btnNotify").textContent = "🔔 Thông báo: bật"; }).catch(() => {});
+}
+
+setInterval(() => {
+  for (const el of document.querySelectorAll(".dur[data-run]")) el.textContent = fmtDur(Date.now() - new Date(el.dataset.run).getTime());
+  tickClock();
+}, 1000);
+
+function connect() {
+  const es = new EventSource("/events");
+  es.onopen = () => { $("live").classList.add("on"); $("liveTxt").textContent = "trực tiếp"; };
+  es.onmessage = (m) => { try { ingest(JSON.parse(m.data)); } catch {} };
+  es.onerror = () => { $("live").classList.remove("on"); $("liveTxt").textContent = "mất kết nối — đang thử lại"; };
+}
+
+(async function start() {
+  try { const cfg = await (await fetch("/config", { cache: "no-store" })).json(); if (cfg.report_tz) TZ = cfg.report_tz; MCP_LATEST = cfg.mcp_version || ""; } catch {}
+  $("tzName").textContent = TZ.includes("Chicago") ? "Central · CT" : TZ;
+  tickClock();
+  $("tkDay").value = usDay();
+  showTab(store.get("tab") === "activity" ? "activity" : "tickets"); auLoadAgents();
+  loadTickets();
+  loadQuestions();
+  setInterval(loadQuestions, 5000);
+  setInterval(() => { if (curDay() === usDay()) loadTickets(); }, 30000);
+  loadCrm();
+  setInterval(() => { if (!document.hidden) loadCrm(); }, 20000); // near real time: a ticket closed or moved on CRM leaves the board within ~20 s
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) loadCrm(true); });
+  addEventListener("focus", () => loadCrm(true));
+  setInterval(renderAlerts, 30000);
+  connect();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# Libraries and the bundled Node.js: they ship inside the FULL zip on the Releases page, not in git
+node_modules/
+node/
+*.exe
+*.zip
+
+# Never commit a person's data: tokens, CRM session, AI keys, ticket book, logs, models
+.newzensite-mcp/
+models/
+*.jsonl
+activity*.json
+tickets.json
+watcher.json
+questions.json
+.env
+.env.*
+*.key
+*.pem
+*.bak
+secrets*.json
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

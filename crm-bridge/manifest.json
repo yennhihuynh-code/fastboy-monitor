@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Newzen CRM bridge",
+  "version": "1.0.0",
+  "description": "Gửi token CRM (cookie CrmAuth) của tab CRM đang mở cho Newzensite Monitor trên máy này (127.0.0.1). Không gửi đi đâu khác.",
+  "permissions": ["cookies", "alarms", "storage"],
+  "host_permissions": ["https://sys.crm.fastboy.dev/*", "http://127.0.0.1:4747/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_title": "Newzen CRM bridge" }
+}

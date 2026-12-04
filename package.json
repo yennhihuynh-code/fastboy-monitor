@@ -1,0 +1,10 @@
+{
+  "name": "newzensite-mcp",
+  "private": true,
+  "type": "module",
+  "description": "Newzensite MCP server + Monitor. The Anthropic SDK is only used by the Monitor's 'Popup nhanh' (reading poster dates). Picture reading (vision.mjs) is an optional add-on installed from the Monitor.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
+    "fflate": "^0.8.3"
+  }
+}
