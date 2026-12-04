@@ -52,7 +52,8 @@ async function refresh(a) {
     method: "POST",
     headers: { ...HEADERS, ...(a.cookie ? { Cookie: a.cookie } : {}) },
     body: a.refreshToken ? JSON.stringify({ refreshToken: a.refreshToken }) : undefined,
-  });
+    signal: AbortSignal.timeout(15_000),
+  }).catch((e) => { throw new Error(netMsg(e)); });
   const body = await r.text().catch(() => "");
   // Never log secrets: only status, cookie names, response shape.
   const shape = body.replace(/eyJ[\w-]+\.[\w-]+\.[\w-]+/g, "<jwt>").replace(/[A-Za-z0-9_\-]{24,}/g, "<x>").slice(0, 300);
@@ -74,9 +75,16 @@ async function rawGql(a, query, variables, op) {
     method: "POST",
     headers: { ...HEADERS, ...(a.token ? { Authorization: `Bearer ${a.token}` } : {}), ...(a.cookie ? { Cookie: a.cookie } : {}) },
     body: JSON.stringify({ operationName: op, query, variables }),
-  });
+    signal: AbortSignal.timeout(25_000),
+  }).catch((e) => { throw new Error(netMsg(e)); });
   const j = await r.json().catch(() => null);
   return { status: r.status, j };
+}
+
+// A dead network / blocked CRM must fail fast, or the Monitor board sits on "Đang tải" forever.
+function netMsg(e) {
+  if (e?.name === "TimeoutError" || e?.name === "AbortError") return "CRM không phản hồi (quá 25 giây). Kiểm tra mạng / VPN rồi thử lại.";
+  return `Không kết nối được CRM (${e?.cause?.code || e?.message || "lỗi mạng"}). Kiểm tra mạng / VPN rồi thử lại.`;
 }
 
 // The Chrome extension hands over a new token as soon as the CRM tab renews it (checked every 2 minutes).
@@ -84,6 +92,9 @@ async function rawGql(a, query, variables, op) {
 // So an expired token first waits a little for the next one before a person is bothered.
 async function waitForBridge(old, ms = 75_000) {
   if (!old.bridge_at) return false;
+  // Extension silent for over 40 min = Chrome/CRM tab closed: waiting won't bring a token, fail now.
+  if (Date.now() - Date.parse(old.bridge_at) > 40 * 60_000) return false;
+  if (process.env.NEWZEN_NO_LOGIN === "1") ms = Math.min(ms, 30_000); // Monitor: don't hold the board long
   for (const t0 = Date.now(); Date.now() - t0 < ms; ) {
     const c = load();
     if (c.token && c.token !== old.token && !expiresSoon(c.token)) return true;

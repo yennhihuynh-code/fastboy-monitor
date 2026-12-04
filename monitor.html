@@ -906,7 +906,12 @@ $("tkCopy").addEventListener("click", async () => {
 // ================= CRM: tickets still open =================
 let crmData = null;
 async function loadCrm(force = false) {
-  try { crmData = await (await fetch(`/crm-open${force ? "?refresh=1" : ""}`, { cache: "no-store" })).json(); } catch { return; }
+  try { crmData = await (await fetch(`/crm-open${force ? "?refresh=1" : ""}`, { cache: "no-store", signal: AbortSignal.timeout(90000) })).json(); }
+  catch (e) {
+    // never leave the board on "Đang tải": say why (Monitor stopped, or CRM too slow)
+    if (crmData && !crmData.error) return; // keep the last good list on a passing hiccup
+    crmData = { items: [], error: e?.name === "TimeoutError" ? "CRM không phản hồi quá lâu. Kiểm tra mạng / VPN, mở tab crm.fastboy.dev trên Chrome rồi bấm Xem ticket mới." : "Không gọi được Monitor. Bấm icon Fastboy Monitor ngoài Desktop để mở lại." };
+  }
   renderCrm();
 }
 function renderCrm() { bdRender(); }
@@ -1196,7 +1201,8 @@ function paPoll(id) {
 
 // ================= HEALTH (CRM / Newzen) =================
 async function loadHealth() {
-  let h; try { h = await (await fetch("/health", { cache: "no-store" })).json(); } catch { return; }
+  let h; try { h = await (await fetch("/health", { cache: "no-store", signal: AbortSignal.timeout(60000) })).json(); }
+  catch { h = { crm: { ok: false, error: "Không kiểm tra được (Monitor hoặc mạng không phản hồi)" }, newzen: { ok: false, error: "Không kiểm tra được (Monitor hoặc mạng không phản hồi)" } }; }
   const c = h.crm || {}, n = h.newzen || {};
   const left = c.minutes_left;
   const crmTxt = !c.ok ? (/hết hạn|expired|401/i.test(c.error || "") ? "CRM hết hạn" : "CRM lỗi") : left != null && left < 0 && !c.can_refresh ? "CRM hết hạn" : `CRM ✓${left != null && !c.can_refresh ? ` (${left} phút)` : ""}`;

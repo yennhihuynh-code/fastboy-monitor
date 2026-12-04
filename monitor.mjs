@@ -377,12 +377,13 @@ function serve() {
       const st = crmStatus();
       const exp = st.token_expires ? Date.parse(st.token_expires) : 0;
       out.crm = { user: st.user || null, expires: st.token_expires || null, can_refresh: !!st.can_refresh, bridge_at: st.bridge_at || null, minutes_left: exp ? Math.round((exp - Date.now()) / 60000) : null };
+      // Both checks at once, each capped, so one slow side never leaves the header on "…".
+      const cap = (p, s, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what} không phản hồi (quá ${s} giây). Kiểm tra mạng / VPN.`)), s * 1000))]);
       const t0 = Date.now();
-      try { await listTickets({ limit: 1 }); out.crm.ok = true; out.crm.ms = Date.now() - t0; }
-      catch (e) { out.crm.ok = false; out.crm.error = String(e.message).slice(0, 200); }
-      const t1 = Date.now();
-      try { await projectApi("/site", { params: { organization_id: 74, name: "1" } }); out.newzen = { ok: true, ms: Date.now() - t1 }; }
-      catch (e) { out.newzen = { ok: false, error: String(e.message).replace(/\s+/g, " ").slice(0, 200) }; }
+      await Promise.all([
+        cap(listTickets({ limit: 1 }), 40, "CRM").then(() => { out.crm.ok = true; out.crm.ms = Date.now() - t0; }, (e) => { out.crm.ok = false; out.crm.error = String(e.message).slice(0, 200); }),
+        cap(projectApi("/site", { params: { organization_id: 74, name: "1" }, timeoutMs: 20_000 }), 25, "Newzen").then(() => { out.newzen = { ok: true, ms: Date.now() - t0 }; }, (e) => { out.newzen = { ok: false, error: String(e.message).replace(/\s+/g, " ").slice(0, 200) }; }),
+      ]);
       return json(res, 200, out);
     }
     // Token from the "Newzen CRM bridge" Chrome extension (crm-bridge/). Only extension origins;

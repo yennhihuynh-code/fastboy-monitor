@@ -36,7 +36,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // ---------- HTTP ----------
 // path is relative to PORTAL, e.g. "/project/project-log/list" or "/project-domain/site".
 export async function api(path, opts = {}, retried = false) {
-  const { method = "GET", params, body, raw = false } = opts;
+  const { method = "GET", params, body, raw = false, timeoutMs = method === "GET" ? 60_000 : 300_000 } = opts;
   if (!getToken()) {
     if (retried) throw new Error("Chưa có token.");
     await relogin("Chưa có token Newzensite — đã mở trang nhập token trên trình duyệt.");
@@ -53,6 +53,10 @@ export async function api(path, opts = {}, retried = false) {
       Origin: "https://apps.newzensite.com",
       Referer: "https://apps.newzensite.com/",
     },
+    signal: AbortSignal.timeout(timeoutMs),
+  }).catch((e) => {
+    if (e?.name === "TimeoutError" || e?.name === "AbortError") throw new Error(`Newzen không phản hồi (quá ${Math.round(timeoutMs / 1000)} giây) ${method} ${url.pathname}. Kiểm tra mạng / VPN rồi thử lại.`);
+    throw new Error(`Không kết nối được Newzen (${e?.cause?.code || e?.message || "lỗi mạng"}). Kiểm tra mạng / VPN rồi thử lại.`);
   });
   if (res.status === 401 && !retried) {
     await relogin("Token hết hạn (HTTP 401) — đã mở trang nhập token trên trình duyệt.");
